@@ -14,3 +14,11 @@
 - Opt-in theme preview / rename of existing recognized mapped resources without moving/deleting channels or changing permissions.
 - Redesigned red, gold and silver-toned rich embeds; persistent panel refresh in place.
 - Existing database, config and Minecraft bridge remain compatible. 16 local tests passed; live Discord/Railway verification pending.
+
+## 1.1.1 — Written Applications
+- Added Written Application alongside Video Creator, Streamer and Staff.
+- Requires a Java Minecraft username and three short written answers: motivation, planned contribution/content, and availability.
+- No video or streaming URL required; written answers are included in the staff review embed and existing dashboard details.
+- Uses the same review, interview, acceptance, denial/reapply and private invite workflow as the other membership application types.
+- Upgrade the same deployment and run /refresh-panels in the public server; if needed, run /publish panel:applications in the existing application channel.
+- Nineteen local tests passed. Live Discord interaction and modal rendering still require staging verification. No new environment variables or database migrations.

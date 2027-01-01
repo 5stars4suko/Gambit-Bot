@@ -33,7 +33,7 @@ test('welcome placeholders render and mention permissions do not allow mass ping
 });
 test('all redesigned panels retain expected button IDs and safe payloads',()=>{
  const s=defaults();
- const expected={applications:['apply:video','apply:streamer','apply:staff'],support:['ticket:open'],whitelist:['link:code'],status:[],leaderboards:[]};
+ const expected={applications:['apply:video','apply:streamer','apply:written','apply:staff'],support:['ticket:open'],whitelist:['link:code'],status:[],leaderboards:[]};
  for(const [key,ids] of Object.entries(expected)){const p=panelPayload(key,s);assert.equal(p.embeds.length,1);assert.ok(p.embeds[0].title);assert.deepEqual(p.components.flatMap(r=>r.components.map(c=>c.custom_id)),ids);assert.deepEqual(p.allowedMentions,{parse:[]});assert.ok(p.components.every(r=>r.components.length<=5))}
  assert.match(panelPayload('status',s).embeds[0].description,/OFFLINE/);
  const a={id:'xyz',status:'pending',user,type:'video',ign:'GambitPlayer',link:'https://example.com/v',details:'Example'};
@@ -44,4 +44,9 @@ test('shared embed builder enforces Discord combined text limit',()=>{
  assert.ok(e.title.length<=256);assert.ok(e.description.length<=4096);assert.ok(e.fields.length<=25);
  const length=e.title.length+e.description.length+e.author.name.length+e.footer.text.length+e.fields.reduce((sum,f)=>sum+f.name.length+f.value.length,0);
  assert.ok(length<=6000);
+});
+
+test('written review shows all answers with no video link field',()=>{
+ const a={id:'written1',status:'pending',user,type:'written',ign:'GambitPlayer',answers:{why:'Why answer',contribution:'Contribution answer',activity:'Availability answer'}};
+ const e=appEmbed(a);assert.ok(e.fields.some(f=>f.value==='Written Application'));assert.ok(e.fields.some(f=>f.value==='Why answer'));assert.ok(e.fields.some(f=>f.value==='Contribution answer'));assert.ok(e.fields.some(f=>f.value==='Availability answer'));assert.ok(!e.fields.some(f=>f.name==='Video / channel'));assert.equal(appButtons(a)[0].components.length,4);
 });

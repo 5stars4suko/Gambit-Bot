@@ -26,14 +26,21 @@ export const roles=['SMP Member','Content Creator','Helper','Moderator','Admin',
 export const defaults=()=>({guilds:{},applications:{},tickets:{},tasks:{},cases:[],events:{},inactivity:{},members:{},links:{},tokens:{},jobs:{},status:null,stats:{},audit:[],config:{quota:5,reapplyHours:24,welcome:'Welcome to **Gambit SMP**, {user}! 🃏 Every fortune begins with a gamble. Read {rules}, check {requirements}, and apply in {applications} when you are ready.',removeOnLeave:false,applicationQuestions:'Tell us about yourself and your experience.',season:'Season 1',invite:'',staffRoles:{},channelMap:{}},sessions:{}});
 export const configFor=(s,g)=>s.guilds[g]??={channels:{},roles:{},panels:{}};
 export function audit(s,actor,action,detail=''){s.audit.unshift({id:id(),actor,action,detail:clean(detail,500),at:now()});s.audit=s.audit.slice(0,2000)}
-export function createApplication(s,{user,type,ign,link,details}){
- if(!['video','streamer','staff'].includes(type))throw Error('Invalid application type.');
+export function createApplication(s,{user,type,ign,link,details,answers}){
+ if(!['video','streamer','written','staff'].includes(type))throw Error('Invalid application type.');
  if(type!=='staff'&&!validIGN(ign))throw Error('Enter a valid Java Minecraft username.');
- if(type!=='staff'){let u;try{u=new URL(link)}catch{} if(!u||u.protocol!=='https:')throw Error('Provide a valid HTTPS video/channel URL.')}
+ if(['video','streamer'].includes(type)){let u;try{u=new URL(link)}catch{} if(!u||u.protocol!=='https:')throw Error('Provide a valid HTTPS video/channel URL.')}
  if(Object.values(s.applications).some(a=>a.user===user&&a.type===type&&['pending','claimed','interview'].includes(a.status)))throw Error('You already have an open application of this type.');
  if(Object.values(s.applications).some(a=>a.user===user&&a.type===type&&a.status==='denied'&&now()-a.updated<s.config.reapplyHours*3600000))throw Error('Reapplication cooldown is still active.');
  if(type!=='staff'&&s.members[user]?.approved)throw Error('You are already approved.');
- const a={id:id(),user,type,ign:clean(ign,16),link:clean(link,500),details:clean(details,1500),status:'pending',reviewer:null,created:now(),updated:now()};s.applications[a.id]=a;audit(s,user,'application.submit',a.id);return a;
+ let writtenAnswers;
+ if(type==='written'){
+  writtenAnswers={why:clean(answers?.why,400),contribution:clean(answers?.contribution,400),activity:clean(answers?.activity,400)};
+  if(Object.values(writtenAnswers).some(x=>!x))throw Error('All three written application answers are required.');
+  details='Why Gambit SMP?\n'+writtenAnswers.why+'\n\nContribution & content plans\n'+writtenAnswers.contribution+'\n\nAvailability\n'+writtenAnswers.activity;
+  link='';
+ }
+ const a={id:id(),user,type,ign:clean(ign,16),link:clean(link,500),details:clean(details,1500),...(writtenAnswers?{answers:writtenAnswers}:{}),status:'pending',reviewer:null,created:now(),updated:now()};s.applications[a.id]=a;audit(s,user,'application.submit',a.id);return a;
 }
 export function reviewApplication(s,appId,actor,action,reason=''){
  const a=s.applications[appId];if(!a)throw Error('Application not found.');

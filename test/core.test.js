@@ -35,3 +35,20 @@ test('HTTP request handler: bridge auth, heartbeat, verification, whitelist leas
  const s=await st.get();assert.equal(s.jobs[data.jobs[0].id].status,'done');assert.equal(s.stats[uuid].kills,4);
  assert.equal((await req('/')).status,200);
 });
+
+test('written application requires username and three answers but no URL; accepted member can link',()=>{
+ const s=defaults(),answers={why:'I want to join the community.',contribution:'I make Minecraft stories.',activity:'Weekly playtime.'};
+ const input={user:applicant.user,type:'written',ign:applicant.ign,answers};
+ assert.throws(()=>createApplication(s,{...input,ign:'invalid name'}));
+ assert.throws(()=>createApplication(s,{...input,answers:{...answers,activity:'   '}}));
+ const a=createApplication(s,input);
+ assert.equal(a.type,'written');assert.equal(a.link,'');assert.deepEqual(a.answers,answers);assert.match(a.details,/Weekly playtime/);
+ assert.throws(()=>createApplication(s,input));
+ reviewApplication(s,a.id,reviewer,'claim');reviewApplication(s,a.id,reviewer,'interview');reviewApplication(s,a.id,reviewer,'accept');
+ assert.equal(s.members[applicant.user].approved,true);assert.ok(issueLink(s,applicant.user));
+});
+test('written application denial and reapplication follow existing cooldown',()=>{
+ const s=defaults(),input={...applicant,type:'written',answers:{why:'Test',contribution:'Test',activity:'Test'}};
+ const a=createApplication(s,input);reviewApplication(s,a.id,reviewer,'deny','Not selected');
+ assert.throws(()=>createApplication(s,input));s.config.reapplyHours=0;assert.equal(createApplication(s,input).status,'pending');
+});

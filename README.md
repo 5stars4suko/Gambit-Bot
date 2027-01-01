@@ -1,4 +1,4 @@
-# Gambit Bot 1.1.0 — setup and deployment
+# Gambit Bot 1.1.1 — setup and deployment
 
 Author: 5stars4suko
 
@@ -57,7 +57,7 @@ Run /setup separately on each server as an Administrator. It reports mapped chan
 
 Run /publish panel:applications in public #applications, panel:support in public #support, panel:whitelist in private #whitelist, panel:status in private #server-status and panel:leaderboards in private #leaderboards. The status and leaderboard messages update approximately once per minute. Other users can run /panel for a personal menu. The bot does not auto-publish duplicate panels during setup. Existing recorded panels can be updated in place with /refresh-panels, or /setup → Refresh Panels. Publishing to the same channel edits an existing tracked bot message; if it was deleted, a new one is posted.
 
-Applications: video creator (IGN, HTTPS video URL, optional notes), streamer (IGN, HTTPS channel URL, analytics/introduction), staff (experience). The review panel is sent to the configured public application-review channel. Senior staff can claim, schedule an interview with ISO time and notes, accept, or deny with reason. Staff applications do not grant Minecraft access or staff roles automatically. Accepted SMP applicants receive a single-use 24-hour private invite by DM, and SMP Member role is assigned on private join; /application invite retries if needed. The dedicated public-server interview voice room is restricted to the applicant and mapped senior staff; inspect permissions and close/archive unused rooms. Reminders are best effort. Staff can use /application review ID even if panel delivery failed. Review decisions are logged in the database.
+Applications: video creator (IGN, HTTPS video URL, optional notes), streamer (IGN, HTTPS channel URL, analytics/introduction), written (IGN and required written answers about motivation, contribution and availability; no external link), staff (experience). The review panel is sent to the configured public application-review channel. Senior staff can claim, schedule an interview with ISO time and notes, accept, or deny with reason. Staff applications do not grant Minecraft access or staff roles automatically. Accepted SMP applicants receive a single-use 24-hour private invite by DM, and SMP Member role is assigned on private join; /application invite retries if needed. The dedicated public-server interview voice room is restricted to the applicant and mapped senior staff; inspect permissions and close/archive unused rooms. Reminders are best effort. Staff can use /application review ID even if panel delivery failed. Review decisions are logged in the database.
 
 ## 5. Minecraft bridge
 
@@ -127,5 +127,6 @@ Build the bridge source with Maven and JDK 21: cd bridge; mvn clean package. Run
 
 ## Test status
 
-Node syntax checks passed; 16 automated tests passed (including in-memory transactional behavior and direct HTTP handler request simulation). Actual loopback HTTP fetch was blocked by environment network restrictions. Discord.js/pg installation, Discord gateway login, PostgreSQL integration, OAuth2, Paper runtime and visual dashboard browser checks were not possible in this environment. Java bridge compiled against Paper 1.21.11; jar contents checked. Treat it as a staging candidate and complete the checklist before production.
+Node syntax checks passed; 19 automated tests passed (including in-memory transactional behavior and direct HTTP handler request simulation). Actual loopback HTTP fetch was blocked by environment network restrictions. Discord.js/pg installation, Discord gateway login, PostgreSQL integration, OAuth2, Paper runtime and visual dashboard browser checks were not possible in this environment. Java bridge compiled against Paper 1.21.11; jar contents checked. Treat it as a staging candidate and complete the checklist before production.
+
 
