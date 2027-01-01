@@ -1,6 +1,7 @@
 import { Client, GatewayIntentBits, PermissionFlagsBits as P, ChannelType, Events, AttachmentBuilder } from 'discord.js';
 import { id,now,clean,publicPlan,privatePlan,roles,configFor,audit,createApplication,reviewApplication,issueLink,queueWhitelist,createTicket,completeTask,week } from './core.js';
 import {theme,categoryName,legacyCategoryName,categoryMatches,channelName,channelMatches,getWelcome,welcomePayload,em,field,payload,row,btn,select,appEmbed,appButtons,pApp,pTicket,pLink,statusEmbed,leadEmbed,panelPayload} from './presentation.js';
+import {sneakpeakChannel,sneakpeakPayload} from './sneakpeak.js';
 const staffNames=['Co-Owner','Head Admin','Admin','Moderator','Helper'],seniorNames=staffNames.slice(0,3);
 const opt=(name,description,type=3,required=true,choices)=>({name,description,type,required,...(choices?{choices:choices.map(x=>({name:x,value:x}))}:{})});
 const cmd=(name,description,options=[])=>({name,description,options});
@@ -10,7 +11,7 @@ const cmds=[
  cmd('setup','Scan and configure Gambit server'),cmd('panel','Gambit control center'),
  cmd('refresh-panels','Refresh existing Gambit panel messages in place'),
  cmd('publish','Publish persistent panel',[choice('panel','Panel',['applications','support','whitelist','status','leaderboards'])]),
- cmd('config','Configure Gambit',[sub('channel','Map existing channel',[txt('key','Channel key'),opt('channel','Channel',7)]),sub('role','Map existing role',[choice('key','Role',roles),opt('role','Role',8)]),sub('welcome','Configure welcome message',[txt('message','Use {user}, {username}, {server}, or {memberCount}'),opt('channel','Optional welcome channel',7,false)]),sub('welcome-channel','Set welcome destination',[opt('channel','Welcome text channel',7)]),sub('welcome-enabled','Enable or disable welcome messages',[opt('enabled','Enabled',5)]),sub('welcome-ping','Enable or disable newcomer ping',[opt('enabled','Ping newcomer',5)]),sub('welcome-preview','Preview current welcome message'),sub('quota','Weekly target',[int('target','Weekly quota')]),sub('cooldown','Reapplication cooldown',[int('hours','Hours')]),sub('season','Season label',[txt('name','Name')]),sub('remove-on-leave','Queue dewhitelist on departure',[opt('enabled','Enabled',5)])]),
+ cmd('config','Configure Gambit',[sub('channel','Map existing channel',[txt('key','Channel key'),opt('channel','Channel',7)]),sub('role','Map existing role',[choice('key','Role',roles),opt('role','Role',8)]),sub('welcome','Configure welcome message',[txt('message','Use {user}, {username}, {server}, or {memberCount}'),opt('channel','Optional welcome channel',7,false)]),sub('welcome-channel','Set welcome destination',[opt('channel','Welcome text channel',7)]),sub('welcome-enabled','Enable or disable welcome messages',[opt('enabled','Enabled',5)]),sub('welcome-ping','Enable or disable newcomer ping',[opt('enabled','Ping newcomer',5)]),sub('welcome-preview','Preview current welcome message'),sub('sneakpeak-channel','Configure the sneak peek posting channel',[opt('channel','Destination text channel',7)]),sub('quota','Weekly target',[int('target','Weekly quota')]),sub('cooldown','Reapplication cooldown',[int('hours','Hours')]),sub('season','Season label',[txt('name','Name')]),sub('remove-on-leave','Queue dewhitelist on departure',[opt('enabled','Enabled',5)])]),
  cmd('application','Applications',[sub('apply','Submit application'),sub('status','Your applications'),sub('review','Review by ID',[txt('id','Application ID')]),sub('invite','Retry accepted member invite',[user()])]),
  cmd('link','Generate Minecraft verification code'),cmd('whitelist','Verified Minecraft accounts',[sub('add','Add linked player',[user()]),sub('remove','Remove linked player',[user()]),sub('unlink','Unlink player',[user()])]),
  cmd('profile','Minecraft player profile',[opt('user','Discord member',6,false)]),cmd('leaderboard','Player statistics',[choice('sort','Sort',['kills','playtime','deaths'])]),cmd('server','Minecraft status'),
@@ -20,6 +21,7 @@ const cmds=[
  cmd('moderate','Discord moderation',[choice('action','Action',['warn','timeout','kick','ban']),user(),txt('reason','Reason'),int('minutes','Timeout minutes',false)]),
  cmd('cases','Moderation cases',[user()]),cmd('event','Events',[sub('create','Schedule an event',[txt('title','Title'),txt('time','ISO 8601 with timezone'),txt('description','Details')]),sub('list','Upcoming events'),sub('cancel','Cancel event',[txt('id','Event ID')])]),
  cmd('inactivity','Inactivity',[sub('request','Request time away',[txt('return','Return YYYY-MM-DD'),txt('reason','Reason')]),sub('list','Your requests')]),
+ cmd('sneakpeak','Post a new sneak peek in the configured channel',[txt('message','The message to post'),opt('photo','Attach an image (PNG, JPG, WebP, GIF)',11)]),
  cmd('announce','Post announcement',[opt('channel','Channel',7),txt('title','Title'),txt('message','Message')]),cmd('poll','Create poll',[txt('question','Question')]),cmd('audit','Recent actions')
 ];
 const modal=(custom_id,title,fields)=>({custom_id,title,components:fields.map(f=>row({type:4,custom_id:f[0],label:f[1],style:f[2]??1,required:f[3]??true,max_length:f[4]??500,...(f[5]?{value:f[5]}:{})}))});
@@ -67,7 +69,7 @@ export function createDiscord(store,env){
      // Do not adopt private/staff candidates from name alone. Admin can map them explicitly.
      let ch=!protectedCat?g.channels.cache.find(c=>channelMatches(c.name,name)&&c.type===type&&!c.permissionOverwrites.cache.get(g.id)?.deny.has(P.ViewChannel)):null;
      if(!ch){
-      const readOnly=!voice&&['welcome','announcements','information','rules','requirements','applications','accepted-applicants','kit','recipes','whitelist','server-status','leaderboards','player-profiles'].includes(name);
+      const readOnly=!voice&&['welcome','announcements','information','rules','sneak-peaks','requirements','applications','accepted-applicants','kit','recipes','whitelist','server-status','leaderboards','player-profiles'].includes(name);
       const perms=protectedCat?ow.map(x=>({...x,allow:[...(x.allow??[])],deny:[...(x.deny??[])]})):[];
       if(readOnly){const target=privateGuild?member:g.id;const existing=perms.find(x=>x.id===target);if(existing){existing.allow=existing.allow.filter(p=>p!==P.SendMessages);existing.deny.push(P.SendMessages)}else perms.push({id:target,deny:[P.SendMessages]});if(!privateGuild)perms.push(botAllowed,...staff.map(id=>({id,allow:[P.SendMessages]})))}
       ch=await g.channels.create({name:channelName(name),type,parent:cat.id,permissionOverwrites:perms.length?perms:undefined,reason:'Gambit setup'});n++;
@@ -98,6 +100,11 @@ export function createDiscord(store,env){
    await store.tx(s=>audit(s,i.user.id,'setup.theme',i.guildId+' renamed '+done+'; failed '+fail));
    return payload(em('🎨 | Theme Applied','**'+done+' renamed** · '+fail+' failed · '+skipped.length+' custom names preserved.\nNo channels were deleted, moved or recreated.',[],{color:fail?theme.gold:theme.green}),[row(btn('setup:check','Back to Setup'),btn('setup:refresh','Refresh Panels'))])
   }finally{setupLocks.delete(i.guildId)}
+ }
+ function assertSneakpeakChannel(g,ch){
+  if(!ch||ch.guildId!==g.id||![ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(ch.type))throw Error('Choose a text or announcement channel in this server.');
+  if(!ch.permissionsFor(g.members.me)?.has(P.ViewChannel|P.SendMessages|P.AttachFiles))throw Error('The bot needs View Channel, Send Messages and Attach Files in the destination.');
+  if(g.id===env.PRIVATE_GUILD_ID&&ch.permissionsFor(g.roles.everyone)?.has(P.ViewChannel))throw Error('The private sneak peek channel must deny @everyone View Channel.');
  }
  function assertWelcomeChannel(g,ch){
   if(!ch||ch.guildId!==g.id||![ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(ch.type))throw Error('Choose a text or announcement channel in this server.');
@@ -176,6 +183,7 @@ export function createDiscord(store,env){
  if(name==='setup'){admin(i);return respond(i,await scan(i))}if(name==='panel')return respond(i,await nav(i));
  if(name==='refresh-panels')return respond(i,await refreshPanels(i));
  if(name==='config'){admin(i);const g=i.guildId;
+ if(sub==='sneakpeak-channel'){const c=i.options.getChannel('channel');assertSneakpeakChannel(i.guild,c);await store.tx(s=>{configFor(s,i.guildId).sneakpeakChannel=c.id;audit(s,i.user.id,'configuration.sneakpeak-channel',c.id)});return respond(i,'Sneak peeks will be posted in <#'+c.id+'>. Use /sneakpeak message photo to post.')}
  if(sub==='welcome-preview')return respond(i,await welcomePreview(i));
  if(sub==='welcome'||sub==='welcome-channel'){const c=i.options.getChannel('channel');const patch={};if(c){assertWelcomeChannel(i.guild,c);patch.channel=c.id}if(sub==='welcome'){patch.message=clean(str('message'),1500);if(!patch.message)throw Error('Enter a welcome message.')}await setWelcome(i,patch);return respond(i,await welcomeSettings(i))}
  if(sub==='welcome-enabled'||sub==='welcome-ping'){await setWelcome(i,{[sub==='welcome-enabled'?'enabled':'ping']:i.options.getBoolean('enabled')});return respond(i,await welcomeSettings(i))}await store.tx(s=>{const cfg=configFor(s,g);
@@ -198,6 +206,16 @@ export function createDiscord(store,env){
  if(name==='cases'){await need(i);const cases=(await store.get()).cases.filter(c=>c.user===uid()&&c.guild===i.guildId&&(isAdmin(i)||!['strike','evaluate'].includes(c.type))).slice(-10);return respond(i,payload(em('Case history',cases.map(c=>c.id+' · '+c.type+' · '+c.reason).join('\n')||'No cases.')))}
  if(name==='event'){if(sub==='list'){const s=await store.get();return respond(i,payload(em('Upcoming events',Object.values(s.events).filter(e=>e.time>now()&&!e.cancelled).map(e=>e.id+' · '+e.title+' · <t:'+Math.floor(e.time/1000)+':f>').slice(0,15).join('\n')||'No upcoming events.')))}await need(i,true);if(sub==='cancel'){await store.tx(s=>{const e=s.events[str('id')];if(!e)throw Error('Event missing.');e.cancelled=true;audit(s,i.user.id,'event.cancel',e.id)});return respond(i,'Event cancelled.')}const time=Date.parse(str('time'));if(!Number.isFinite(time)||time<=now()||!/(Z|[+-]\d\d:\d\d)$/i.test(str('time')))throw Error('Provide future ISO 8601 with timezone.');const e=await store.tx(s=>{const e={id:id(),title:clean(str('title'),100),time,description:clean(str('description')),rsvp:[],guild:i.guildId,reminded:false};s.events[e.id]=e;audit(s,i.user.id,'event.create',e.id);return e});await sendGuild(i.guildId,'events',payload(em(e.title,e.description+'\n<t:'+Math.floor(e.time/1000)+':F>'),[row(btn('rsvp:'+e.id,'Toggle RSVP',1))])).catch(()=>{});return respond(i,'Event saved: '+e.id)}
  if(name==='inactivity'){if(sub==='list')return respond(i,payload(em('Your inactivity requests',Object.values((await store.get()).inactivity).filter(r=>r.user===i.user.id).map(r=>r.id+' · '+r.until+' · '+r.status).slice(-10).join('\n')||'No requests.')));const until=str('return');if(!/^\d{4}-\d{2}-\d{2}$/.test(until)||!Number.isFinite(Date.parse(until))||Date.parse(until)<Date.now()-86400000)throw Error('Enter future return date YYYY-MM-DD.');const r=await store.tx(s=>{const r={id:id(),until,reason:clean(str('reason')),user:i.user.id,status:'pending'};s.inactivity[r.id]=r;return r});await sendGuild(env.PRIVATE_GUILD_ID,'staff-management',payload(em('Inactivity request · '+r.id,'<@'+r.user+'> until '+r.until+'\n'+r.reason),[row(btn('inactive:approve:'+r.id,'Approve',3),btn('inactive:deny:'+r.id,'Deny',4))])).catch(()=>{});return respond(i,'Request submitted: '+r.id)}
+ if(name==='sneakpeak'){
+  await need(i,true);
+  const cid=sneakpeakChannel(await store.get(),i.guildId);
+  if(!cid)throw Error('No sneak peek channel configured. Run /config sneakpeak-channel first.');
+  const ch=await getChannel(i.guildId,cid);
+  assertSneakpeakChannel(i.guild,ch);
+  const body=sneakpeakPayload(str('message'),i.options.getAttachment('photo',true));
+  await ch.send(body); // No content, attachment URL, or post record is saved to Gambit storage.
+  return respond(i,'Sneak peek posted in <#'+ch.id+'>.');
+ }
  if(name==='announce'){await need(i,true);const c=i.options.getChannel('channel');if(!c.isTextBased()||c.guildId!==i.guildId)throw Error('Choose text channel.');await c.send(payload(em(str('title'),str('message'))));return respond(i,'Announcement sent.')}
  if(name==='poll'){await need(i,true);const m=await i.channel.send(payload(em('Community poll',str('question'))));await m.react('✅');await m.react('❌');return respond(i,'Poll posted.')}
  if(name==='audit'){admin(i);const a=(await store.get()).audit.slice(0,15);return respond(i,payload(em('Recent activity',a.map(x=>x.action+' · '+x.actor+' · '+x.detail).join('\n')||'No activity.')))}

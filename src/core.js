@@ -11,7 +11,7 @@ export const clean=(s,n=1000)=>String(s??'').trim().slice(0,n);
 export const today=()=>new Date().toISOString().slice(0,10);
 export const week=()=>{const d=new Date();d.setUTCHours(0,0,0,0);d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10)};
 export const publicPlan={
- 'information':['welcome','announcements','information','rules'],
+ 'information':['welcome','announcements','information','rules','sneak-peaks'],
  'recruitment':['requirements','applications','accepted-applicants'],
  'community':['general','media','partnerships','support','public-vc'],
  'staff':['application-review','staff-chat','logs','interview-vc']

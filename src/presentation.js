@@ -1,7 +1,7 @@
 import {clean,now} from './core.js';
 export const theme={red:0xcc202d,gold:0xe3ac4f,white:0xe7e3db,green:0x39a977,muted:0x7d818b};
 const catLabels={information:'♠ ┃ INFORMATION',recruitment:'♦ ┃ RECRUITMENT',minecraft:'♦ ┃ MINECRAFT',community:'♣ ┃ COMMUNITY',staff:'♥ ┃ STAFF'};
-const icons={welcome:'👋',announcements:'📢',information:'📖',rules:'📜',requirements:'📋',applications:'🃏','accepted-applicants':'✅',general:'💬',media:'🎬',partnerships:'🤝',support:'🎫','public-vc':'🔊','application-review':'🗂️','staff-chat':'💬',logs:'📑','interview-vc':'🎙️',kit:'🎒',recipes:'🛠️',whitelist:'🔗','server-status':'🟢',leaderboards:'🏆','player-profiles':'👤',events:'📅',polls:'📊','inactivity-excuses':'🕒','general-vc':'🔊','staff-management':'🛡️','player-reports':'🚩','staff-vc':'🔊'};
+const icons={'sneak-peaks':'👀',welcome:'👋',announcements:'📢',information:'📖',rules:'📜',requirements:'📋',applications:'🃏','accepted-applicants':'✅',general:'💬',media:'🎬',partnerships:'🤝',support:'🎫','public-vc':'🔊','application-review':'🗂️','staff-chat':'💬',logs:'📑','interview-vc':'🎙️',kit:'🎒',recipes:'🛠️',whitelist:'🔗','server-status':'🟢',leaderboards:'🏆','player-profiles':'👤',events:'📅',polls:'📊','inactivity-excuses':'🕒','general-vc':'🔊','staff-management':'🛡️','player-reports':'🚩','staff-vc':'🔊'};
 export const categoryName=key=>catLabels[key]??('♠ ┃ '+key.toUpperCase());
 export const legacyCategoryName=key=>'Gambit · '+key;
 export const channelName=key=>key.endsWith('-vc')?(icons[key]??'🔊')+'・'+({ 'public-vc':'Public VC','general-vc':'General VC','interview-vc':'Interview VC','staff-vc':'Staff VC'}[key]??key):(icons[key]??'♠')+'・'+key;

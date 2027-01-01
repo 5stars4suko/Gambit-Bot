@@ -22,3 +22,11 @@
 - Uses the same review, interview, acceptance, denial/reapply and private invite workflow as the other membership application types.
 - Upgrade the same deployment and run /refresh-panels in the public server; if needed, run /publish panel:applications in the existing application channel.
 - Nineteen local tests passed. Live Discord interaction and modal rendering still require staging verification. No new environment variables or database migrations.
+
+## 1.1.2 — Sneak Peeks
+- /config sneakpeak-channel channel:<choose a text or announcement channel> saves only the destination for that Discord server.
+- /sneakpeak requires a fresh message and a directly uploaded PNG, JPG, WebP or GIF photo (up to 8 MB) on every use. Message maximum 2,000 characters.
+- The bot sends only the supplied message and image, with no template, title, or extra public content. It does not persist the message, image, or attachment URL in the Gambit database. Discord retains the actual posted message as normal.
+- Administrators configure the destination; administrators and mapped senior staff may post. Mentions do not ping. The bot needs View Channel, Send Messages and Attach Files.
+- Optional /setup Auto Setup creates a new themed public sneak-peaks channel if missing; a manually configured destination takes precedence. Private server destination can be set independently.
+- No additional environment variables or schema migration. 22 local tests pass, including fresh input and attachment validation. Live Discord upload and permission tests still required.

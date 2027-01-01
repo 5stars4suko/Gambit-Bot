@@ -1,4 +1,4 @@
-# Gambit Bot 1.1.1 — setup and deployment
+# Gambit Bot 1.1.2 — setup and deployment
 
 Author: 5stars4suko
 
@@ -99,6 +99,8 @@ Overview, application review, approved roster, Minecraft status/stats/whitelist 
 | /event create, list, cancel | Scheduled event notices, RSVPs, reminders |
 | /inactivity request, list | Member inactivity requests |
 | /announce | Post embed announcement |
+| /config sneakpeak-channel | Configure sneak peek destination |
+| /sneakpeak message photo | Post a fresh message and uploaded image |
 | /poll | Yes/no reaction poll |
 | /audit | Administrator activity trail |
 
@@ -127,6 +129,7 @@ Build the bridge source with Maven and JDK 21: cd bridge; mvn clean package. Run
 
 ## Test status
 
-Node syntax checks passed; 19 automated tests passed (including in-memory transactional behavior and direct HTTP handler request simulation). Actual loopback HTTP fetch was blocked by environment network restrictions. Discord.js/pg installation, Discord gateway login, PostgreSQL integration, OAuth2, Paper runtime and visual dashboard browser checks were not possible in this environment. Java bridge compiled against Paper 1.21.11; jar contents checked. Treat it as a staging candidate and complete the checklist before production.
+Node syntax checks passed; 22 automated tests passed (including in-memory transactional behavior and direct HTTP handler request simulation). Actual loopback HTTP fetch was blocked by environment network restrictions. Discord.js/pg installation, Discord gateway login, PostgreSQL integration, OAuth2, Paper runtime and visual dashboard browser checks were not possible in this environment. Java bridge compiled against Paper 1.21.11; jar contents checked. Treat it as a staging candidate and complete the checklist before production.
+
 
 
