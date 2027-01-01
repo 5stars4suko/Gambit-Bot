@@ -1,4 +1,4 @@
-# Gambit Bot 1.0.0 — setup and deployment
+# Gambit Bot 1.1.0 — setup and deployment
 
 Author: 5stars4suko
 
@@ -49,11 +49,13 @@ Run /setup separately on each server as an Administrator. It reports mapped chan
 - Newly created roles have no privileged guild-wide permissions. Assign Staff roles to trusted members manually; grant actual Discord moderation permissions separately where appropriate. The SMP Member role is assigned to accepted players where mapped.
 - Do not give regular members a staff role. Do not share the private invite. Unapproved people who use a forwarded invite do not receive SMP Member role; existing channels that allow @everyone must be secured separately by the administrator.
 - Repeat /setup after partial failures; successful channel/role creations are recorded progressively. Avoid simultaneous setup/config changes.
-- Use /config welcome, quota, cooldown, season and remove-on-leave to personalize.
+- Use /setup → Welcome Settings to choose a welcome text or announcement channel, edit the message, preview it, and toggle welcomes or newcomer pings. Public and private configurations are independent; private welcomes are sent only to approved members. Use /config welcome-channel, welcome, welcome-enabled, welcome-ping and welcome-preview as command alternatives.
+- New categories and channels use the Gambit card-suit and emoji theme. Existing mapped channels remain unchanged unless you explicitly choose /setup → Theme Preview → Apply Theme. This only renames eligible legacy-named mapped channels and Gambit categories in place, without moving, deleting or changing permissions. Custom names are skipped.
+- Use /config quota, cooldown, season and remove-on-leave to personalize other systems.
 
 ## 4. Publish the control panels
 
-Run /publish panel:applications in public #applications, panel:support in public #support, panel:whitelist in private #whitelist, panel:status in private #server-status and panel:leaderboards in private #leaderboards. The status and leaderboard messages update approximately once per minute. Other users can run /panel for a personal menu. The bot does not auto-publish duplicate panels during setup.
+Run /publish panel:applications in public #applications, panel:support in public #support, panel:whitelist in private #whitelist, panel:status in private #server-status and panel:leaderboards in private #leaderboards. The status and leaderboard messages update approximately once per minute. Other users can run /panel for a personal menu. The bot does not auto-publish duplicate panels during setup. Existing recorded panels can be updated in place with /refresh-panels, or /setup → Refresh Panels. Publishing to the same channel edits an existing tracked bot message; if it was deleted, a new one is posted.
 
 Applications: video creator (IGN, HTTPS video URL, optional notes), streamer (IGN, HTTPS channel URL, analytics/introduction), staff (experience). The review panel is sent to the configured public application-review channel. Senior staff can claim, schedule an interview with ISO time and notes, accept, or deny with reason. Staff applications do not grant Minecraft access or staff roles automatically. Accepted SMP applicants receive a single-use 24-hour private invite by DM, and SMP Member role is assigned on private join; /application invite retries if needed. The dedicated public-server interview voice room is restricted to the applicant and mapped senior staff; inspect permissions and close/archive unused rooms. Reminders are best effort. Staff can use /application review ID even if panel delivery failed. Review decisions are logged in the database.
 
@@ -125,4 +127,5 @@ Build the bridge source with Maven and JDK 21: cd bridge; mvn clean package. Run
 
 ## Test status
 
-Node syntax checks passed; 10 automated tests passed (including in-memory transactional behavior and direct HTTP handler request simulation). Actual loopback HTTP fetch was blocked by environment network restrictions. Discord.js/pg installation, Discord gateway login, PostgreSQL integration, OAuth2, Paper runtime and visual dashboard browser checks were not possible in this environment. Java bridge compiled against Paper 1.21.11; jar contents checked. Treat it as a staging candidate and complete the checklist before production.
+Node syntax checks passed; 16 automated tests passed (including in-memory transactional behavior and direct HTTP handler request simulation). Actual loopback HTTP fetch was blocked by environment network restrictions. Discord.js/pg installation, Discord gateway login, PostgreSQL integration, OAuth2, Paper runtime and visual dashboard browser checks were not possible in this environment. Java bridge compiled against Paper 1.21.11; jar contents checked. Treat it as a staging candidate and complete the checklist before production.
+

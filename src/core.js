@@ -17,13 +17,13 @@ export const publicPlan={
  'staff':['application-review','staff-chat','logs','interview-vc']
 };
 export const privatePlan={
- 'information':['announcements','information','kit','recipes'],
+ 'information':['welcome','announcements','information','kit','recipes'],
  'minecraft':['whitelist','server-status','leaderboards','player-profiles'],
  'community':['general','events','polls','inactivity-excuses','general-vc'],
  'staff':['staff-management','player-reports','logs','staff-vc']
 };
 export const roles=['SMP Member','Content Creator','Helper','Moderator','Admin','Head Admin','Partner Manager','Media Team','Co-Owner'];
-export const defaults=()=>({guilds:{},applications:{},tickets:{},tasks:{},cases:[],events:{},inactivity:{},members:{},links:{},tokens:{},jobs:{},status:null,stats:{},audit:[],config:{quota:5,reapplyHours:24,welcome:'Welcome to Gambit SMP, {user}! Read the rules and apply when ready.',removeOnLeave:false,applicationQuestions:'Tell us about yourself and your experience.',season:'Season 1',invite:'',staffRoles:{},channelMap:{}},sessions:{}});
+export const defaults=()=>({guilds:{},applications:{},tickets:{},tasks:{},cases:[],events:{},inactivity:{},members:{},links:{},tokens:{},jobs:{},status:null,stats:{},audit:[],config:{quota:5,reapplyHours:24,welcome:'Welcome to **Gambit SMP**, {user}! 🃏 Every fortune begins with a gamble. Read {rules}, check {requirements}, and apply in {applications} when you are ready.',removeOnLeave:false,applicationQuestions:'Tell us about yourself and your experience.',season:'Season 1',invite:'',staffRoles:{},channelMap:{}},sessions:{}});
 export const configFor=(s,g)=>s.guilds[g]??={channels:{},roles:{},panels:{}};
 export function audit(s,actor,action,detail=''){s.audit.unshift({id:id(),actor,action,detail:clean(detail,500),at:now()});s.audit=s.audit.slice(0,2000)}
 export function createApplication(s,{user,type,ign,link,details}){
@@ -68,4 +68,5 @@ export function createTicket(s,user,type,subject,guild){
  const t={id:id(),user,type,subject:clean(subject,500),guild,status:'open',created:now(),claim:null};s.tickets[t.id]=t;audit(s,user,'ticket.open',t.id);return t;
 }
 export function completeTask(s,task,actor,admin=false){const t=s.tasks[task];if(!t||t.done)throw Error('Task missing or complete.');if(t.user!==actor&&!admin)throw Error('Not your task.');t.done=now();audit(s,actor,'task.complete',task);return t}
+
 
