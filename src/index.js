@@ -1,0 +1,15 @@
+import pg from 'pg';
+import { Store } from './store.js';
+import { createDiscord } from './discord.js';
+import { createHttp } from './http.js';
+import { validId } from './core.js';
+const env=process.env;
+const missing=['DISCORD_TOKEN','DISCORD_CLIENT_ID','PUBLIC_GUILD_ID','PRIVATE_GUILD_ID','BRIDGE_SECRET','SESSION_SECRET'].filter(k=>!env[k]);
+if(missing.length)throw Error('Missing environment variables: '+missing.join(', '));
+if(![env.DISCORD_CLIENT_ID,env.PUBLIC_GUILD_ID,env.PRIVATE_GUILD_ID].every(validId)||env.PUBLIC_GUILD_ID===env.PRIVATE_GUILD_ID)throw Error('Provide valid distinct guild IDs and client ID.');
+if(env.BRIDGE_SECRET.length<32||env.SESSION_SECRET.length<32||env.BRIDGE_SECRET===env.SESSION_SECRET)throw Error('Use distinct secrets of at least 32 characters.');
+if(env.BASE_URL&&!/^https:\/\/[^/?#]+$/.test(env.BASE_URL)&&!(env.DEV_MEMORY==='true'&&/^http:\/\/localhost:\d+$/.test(env.BASE_URL)))throw Error('BASE_URL must be an HTTPS origin (no slash).');
+if(!env.DATABASE_URL&&env.DEV_MEMORY!=='true')throw Error('DATABASE_URL is required (or DEV_MEMORY=true for temporary dev only).');
+const pool=env.DATABASE_URL?new pg.Pool({connectionString:env.DATABASE_URL,max:5,...(env.DATABASE_SSL==='true'?{ssl:{rejectUnauthorized:true}}:{})}):null;
+const store=new Store(pool);await store.init();const bot=createDiscord(store,env),server=createHttp(store,bot,env);await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(Number(env.PORT)||3000,'0.0.0.0',resolve)});console.log('Gambit HTTP listening');await bot.login();
+let stopping=false;async function stop(){if(stopping)return;stopping=true;bot.stop();server.close();await pool?.end();process.exit(0)}process.on('SIGTERM',stop);process.on('SIGINT',stop);

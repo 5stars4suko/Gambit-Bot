@@ -1,0 +1,11 @@
+name: GambitDiscordBridge
+version: 1.0.0
+main: dev.gambit.bridge.GambitBridge
+api-version: '1.21'
+author: 5stars4suko
+description: Authenticated Gambit Bot bridge for verified account linking, status and whitelist
+softdepend: [GambitSMP]
+commands:
+  gambitlink:
+    description: Verify your Discord account code
+    usage: /gambitlink CODE

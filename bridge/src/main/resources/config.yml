@@ -1,0 +1,6 @@
+# Use the Railway bot HTTPS domain, without a trailing slash.
+base-url: "https://YOUR-BOT.up.railway.app"
+# Same 32+ character BRIDGE_SECRET as the Railway bot. Never share it.
+bridge-secret: "REPLACE_ME"
+# Heartbeat and whitelist job poll interval in seconds (minimum 15)
+heartbeat-seconds: 30
