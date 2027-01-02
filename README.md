@@ -1,4 +1,4 @@
-# Gambit Bot 1.1.2 — setup and deployment
+# Gambit Bot 1.1.3 — setup and deployment
 
 Author: 5stars4suko
 
@@ -57,7 +57,7 @@ Run /setup separately on each server as an Administrator. It reports mapped chan
 
 Run /publish panel:applications in public #applications, panel:support in public #support, panel:whitelist in private #whitelist, panel:status in private #server-status and panel:leaderboards in private #leaderboards. The status and leaderboard messages update approximately once per minute. Other users can run /panel for a personal menu. The bot does not auto-publish duplicate panels during setup. Existing recorded panels can be updated in place with /refresh-panels, or /setup → Refresh Panels. Publishing to the same channel edits an existing tracked bot message; if it was deleted, a new one is posted.
 
-Applications: video creator (IGN, HTTPS video URL, optional notes), streamer (IGN, HTTPS channel URL, analytics/introduction), written (IGN and required written answers about motivation, contribution and availability; no external link), staff (experience). The review panel is sent to the configured public application-review channel. Senior staff can claim, schedule an interview with ISO time and notes, accept, or deny with reason. Staff applications do not grant Minecraft access or staff roles automatically. Accepted SMP applicants receive a single-use 24-hour private invite by DM, and SMP Member role is assigned on private join; /application invite retries if needed. The dedicated public-server interview voice room is restricted to the applicant and mapped senior staff; inspect permissions and close/archive unused rooms. Reminders are best effort. Staff can use /application review ID even if panel delivery failed. Review decisions are logged in the database.
+Applications: video creator (IGN, HTTPS video URL, optional notes), streamer (IGN, HTTPS channel URL, analytics/introduction), written (IGN and required written answers about motivation, contribution and availability; no external link), staff (experience). The review panel is sent to the configured public application-review channel. Senior staff can claim, request an interview by DM, resend the DM after one hour, accept, or deny with reason. Staff applications do not grant Minecraft access or staff roles automatically. Accepted SMP applicants receive a single-use 24-hour private invite by DM, and SMP Member role is assigned on private join; /application invite retries if needed. The interview DM directs the applicant to Public VC in the public server, where staff manually move them into the interview room. Use /config channel key:public-vc to map the voice channel if necessary. New interview requests do not create voice rooms or schedule reminders. Staff can use /application review ID even if panel delivery failed. Review decisions are logged in the database.
 
 ## 5. Minecraft bridge
 
@@ -117,7 +117,7 @@ Build the bridge source with Maven and JDK 21: cd bridge; mvn clean package. Run
 - Confirm commands appear in exactly the two guilds; test bot role hierarchy.
 - Verify category/channel visibility with a member-only test account and an unapproved private-server test account; repair any existing channel permissions.
 - Run setup twice; verify mapped resources do not duplicate.
-- Submit each application type; claim, deny, reapply, schedule interview, accept; test closed DMs and retry invite.
+- Submit each application type; claim, deny, reapply, send interview DM, enforce its one-hour resend cooldown, accept; test closed DMs and retry invite.
 - Test linking with approved user, wrong IGN, expired/reused token, wrong UUID, whitelist add/remove, bridge restart and leased-job retry. Use a separate test server.
 - Test status and leaderboards after heartbeat interruption.
 - Test ticket creation/claim/close and logs, verify no private ticket content appears in a public channel.
@@ -129,7 +129,8 @@ Build the bridge source with Maven and JDK 21: cd bridge; mvn clean package. Run
 
 ## Test status
 
-Node syntax checks passed; 22 automated tests passed (including in-memory transactional behavior and direct HTTP handler request simulation). Actual loopback HTTP fetch was blocked by environment network restrictions. Discord.js/pg installation, Discord gateway login, PostgreSQL integration, OAuth2, Paper runtime and visual dashboard browser checks were not possible in this environment. Java bridge compiled against Paper 1.21.11; jar contents checked. Treat it as a staging candidate and complete the checklist before production.
+Node syntax checks passed; 26 automated tests passed (including in-memory transactional behavior and direct HTTP handler request simulation). Actual loopback HTTP fetch was blocked by environment network restrictions. Discord.js/pg installation, Discord gateway login, PostgreSQL integration, OAuth2, Paper runtime and visual dashboard browser checks were not possible in this environment. Java bridge compiled against Paper 1.21.11; jar contents checked. Treat it as a staging candidate and complete the checklist before production.
+
 
 
 

@@ -42,6 +42,12 @@ export function createApplication(s,{user,type,ign,link,details,answers}){
  }
  const a={id:id(),user,type,ign:clean(ign,16),link:clean(link,500),details:clean(details,1500),...(writtenAnswers?{answers:writtenAnswers}:{}),status:'pending',reviewer:null,created:now(),updated:now()};s.applications[a.id]=a;audit(s,user,'application.submit',a.id);return a;
 }
+export const INTERVIEW_COOLDOWN_MS=60*60*1000;
+export const interviewNextAt=a=>Number.isFinite(a?.interviewLastRequestedAt)?a.interviewLastRequestedAt+INTERVIEW_COOLDOWN_MS:null;
+export function interviewMessage(publicGuildId,vcId){
+ const link=validId(publicGuildId)&&validId(vcId)?'\n\nJoin Public VC: https://discord.com/channels/'+publicGuildId+'/'+vcId:'';
+ return "🃏 **Gambit SMP | Interview Ready**\n\nWe're ready to interview you! Please join **Public VC** in the Gambit SMP public Discord server and wait for a staff member to drag you into the interview room."+link+"\n\nThank you, and good luck!";
+}
 export function reviewApplication(s,appId,actor,action,reason=''){
  const a=s.applications[appId];if(!a)throw Error('Application not found.');
  if(!['pending','claimed','interview'].includes(a.status))throw Error('Application is already closed.');
@@ -49,6 +55,11 @@ export function reviewApplication(s,appId,actor,action,reason=''){
  if(!['claim','interview','accept','deny'].includes(action))throw Error('Invalid action.');
  if(a.reviewer&&a.reviewer!==actor&&action==='claim')throw Error('Already claimed.');
  if(action==='deny'&&!clean(reason))throw Error('A denial reason is required.');
+ if(action==='interview'){
+  const at=now(),available=interviewNextAt(a);
+  if(available!==null&&at<available)throw Error('Interview DM is on cooldown. Try again in '+Math.max(1,Math.ceil((available-at)/60000))+' minute(s).');
+  a.interviewLastRequestedAt=at;a.interviewDelivery='pending';a.interviewAt=null;a.interviewReminded=true;
+ }
  a.reviewer=actor;a.status={claim:'claimed',interview:'interview',accept:'accepted',deny:'denied'}[action];a.reason=clean(reason);a.updated=now();
  if(action==='accept'&&a.type!=='staff'){if(Object.entries(s.members).some(([u,m])=>u!==a.user&&m.approved&&m.ign?.toLowerCase()===a.ign.toLowerCase()))throw Error('Minecraft username already approved for another applicant.');s.members[a.user]={...s.members[a.user],approved:true,ign:a.ign,at:now()};}
  audit(s,actor,'application.'+action,a.id);return a;

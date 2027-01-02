@@ -30,3 +30,11 @@
 - Administrators configure the destination; administrators and mapped senior staff may post. Mentions do not ping. The bot needs View Channel, Send Messages and Attach Files.
 - Optional /setup Auto Setup creates a new themed public sneak-peaks channel if missing; a manually configured destination takes precedence. Private server destination can be set independently.
 - No additional environment variables or schema migration. 22 local tests pass, including fresh input and attachment validation. Live Discord upload and permission tests still required.
+
+## 1.1.3 — Instant Interview Requests
+- Interview sends a DM immediately asking the applicant to join Public VC in the public Discord server and wait to be moved into the staff interview room.
+- No ISO/date form, new voice channel creation or automatic interview reminders. Previously scheduled interview reminders are no longer sent; legacy rooms are still cleaned up on final application decisions as before.
+- The same button becomes Resend Interview. A durable per-application one-hour cooldown starts on the attempt, even if a DM is blocked, and applies to Discord and the dashboard across reviewers and restarts. The review embed displays the delivery outcome and next eligible resend time.
+- The message includes a direct Public VC link when the channel is mapped. Use /config channel key:public-vc in the public server if required.
+- Existing application records and panel button IDs remain compatible; no migration or environment changes.
+- 26 local tests passed, including simultaneous reviewer requests and resend eligibility. Actual bot-to-applicant DM delivery must be verified in Discord.
