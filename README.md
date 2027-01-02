@@ -1,4 +1,4 @@
-# Gambit Bot 1.1.3 — setup and deployment
+# Gambit Bot 1.2.0 — setup and deployment
 
 Author: 5stars4suko
 
@@ -7,7 +7,7 @@ A dedicated two-server Discord operations bot, PostgreSQL backend, admin dashboa
 ## 1. Create the Discord application
 
 1. Open https://discord.com/developers/applications and create an application called Gambit Bot.
-2. In its Bot section, enable the bot and generate/reset its token. Keep the token private. Enable Server Members Intent and Message Content Intent (member onboarding and ticket transcript content).
+2. In its Bot section, enable the bot and generate/reset its token. Keep the token private. Enable Server Members Intent and Message Content Intent (member onboarding, whitelist usernames, and ticket transcript content).
 3. Copy the Application ID and create/copy the OAuth2 client secret. Never put either secret or your token in source control.
 4. In the OAuth2 URL generator select bot and applications.commands. Invite the bot to **both** Gambit Public and Gambit Private. For the staging servers, Administrator is simplest, but it is a powerful permission. For production, grant only the needed permissions: View Channels, Send Messages, Embed Links, Attach Files, Read Message History, Manage Channels, Manage Roles, Create Invite, Add Reactions, Moderate Members, Kick Members, Ban Members, Connect/voice channel management. Position the bot role above roles it must assign/manage. The bot checks the human actor's permission for actual timeout/kick/ban.
 5. Enable Developer Mode in Discord. Copy each server ID using Copy Server ID.
@@ -55,20 +55,20 @@ Run /setup separately on each server as an Administrator. It reports mapped chan
 
 ## 4. Publish the control panels
 
-Run /publish panel:applications in public #applications, panel:support in public #support, panel:whitelist in private #whitelist, panel:status in private #server-status and panel:leaderboards in private #leaderboards. The status and leaderboard messages update approximately once per minute. Other users can run /panel for a personal menu. The bot does not auto-publish duplicate panels during setup. Existing recorded panels can be updated in place with /refresh-panels, or /setup → Refresh Panels. Publishing to the same channel edits an existing tracked bot message; if it was deleted, a new one is posted.
+Run /publish panel:applications in public #applications, panel:support in public #support, panel:status in private #server-status and panel:leaderboards in private #leaderboards. The status and leaderboard messages update approximately once per minute. Other users can run /panel for a personal menu. Run /whitelist setup channel:#whitelist in private to configure the username channel and publish its instruction panel. It refreshes an existing tracked panel in the same channel rather than duplicating it. Existing recorded panels can be updated in place with /refresh-panels, or /setup → Refresh Panels. Publishing to the same channel edits an existing tracked bot message; if it was deleted, a new one is posted.
 
 Applications: video creator (IGN, HTTPS video URL, optional notes), streamer (IGN, HTTPS channel URL, analytics/introduction), written (IGN and required written answers about motivation, contribution and availability; no external link), staff (experience). The review panel is sent to the configured public application-review channel. Senior staff can claim, request an interview by DM, resend the DM after one hour, accept, or deny with reason. Staff applications do not grant Minecraft access or staff roles automatically. Accepted SMP applicants receive a single-use 24-hour private invite by DM, and SMP Member role is assigned on private join; /application invite retries if needed. The interview DM directs the applicant to Public VC in the public server, where staff manually move them into the interview room. Use /config channel key:public-vc to map the voice channel if necessary. New interview requests do not create voice rooms or schedule reminders. Staff can use /application review ID even if panel delivery failed. Review decisions are logged in the database.
 
 ## 5. Minecraft bridge
 
-The included precompiled GambitDiscordBridge-1.0.0.jar is a separate plugin. It has been compiled with Java 21 and the locally cached Paper 1.21.11 API. Keep your existing GambitSMP plugin; no changes to its Fortune files are made.
+The included precompiled GambitDiscordBridge-1.1.0.jar is a separate plugin. It has been compiled with Java 21 and the locally cached Paper 1.21.11 API. Keep your existing GambitSMP plugin; no changes to its Fortune files are made.
 
 1. Back up the server and test with Paper 1.21.11 / Java 21. Use a server with online-mode=true (proxy/offline-mode setups are deliberately unsupported for verified linking).
 2. Stop Minecraft; place the bridge JAR in plugins alongside GambitSMP.jar. Start once to generate plugins/GambitDiscordBridge/config.yml, then stop.
 3. Set base-url to the bot's Railway HTTPS URL, bridge-secret to the exact BRIDGE_SECRET value, and heartbeat-seconds to 30.
 4. Restart. The bridge polls the backend via outbound HTTPS; no public inbound port or RCON is necessary. It sends player counts, TPS and vanilla kills/deaths/playtime for online players (only linked statistics are retained by backend). Check /server in Discord and the dashboard.
-5. An accepted player uses /link in Discord, receiving a private, account-name-bound single-use 15-minute code. If whitelist is enabled, an administrator temporarily admits that **exact approved account name** from the Minecraft console for first verification. The player joins as that authenticated account and runs /gambitlink CODE. This is an intentional manual first-entry safety step; do not temporarily disable the whitelist. Code verification binds the actual online-mode Minecraft UUID and queues permanent whitelisting. If initial verification fails, remove any temporary admission.
-6. /whitelist add or remove queues UUID-based whitelist changes for linked accounts. Review status in Dashboard > Minecraft > Whitelist queue. This changes future whitelist admission, not Discord roles or current connected sessions; kick manually if needed. /whitelist unlink breaks the binding without altering the whitelist; remove first and verify the job if that is your intention. Optional remove-on-leave queues dewhitelisting when a linked member leaves private server; disabled by default.
+5. Set online-mode=true and white-list=true in server.properties, restart Minecraft and verify that unlisted accounts cannot join. Never disable whitelist to admit a player. In Discord Private run /whitelist setup channel:#whitelist as Administrator. Select an existing regular text channel that denies @everyone View Channel; the command enables View Channel, Send Messages and Read Message History for the configured manageable SMP Member role, saves the mapping and posts or refreshes the instruction panel. Use /whitelist status to check bridge protocol readiness.
+6. The accepted applicant types ONLY their Minecraft username in that configured private channel. The bot requires an accepted video, streamer or written application belonging to the sending Discord ID and matches its exact approved IGN (case-insensitive). Discord roles and private invites alone do not authorize a request. The new bridge resolves the named Java profile, the bot checks UUID uniqueness, then a distinct UUID job sets the whitelist. Success is announced only after Minecraft acknowledges it. Duplicate requests are deduplicated; failures can be retried. /whitelist add user selects only that user's approved IGN. /whitelist remove user cancels pending additions and blocks self-service until staff use add again; it queues UUID removal when UUID is known. /link and /gambitlink remain optional to prove account ownership and enable profile statistics; no verification code is needed to enter. /whitelist unlink only removes that optional binding. Optional remove-on-leave works with both admission and verified link records and is off by default. Already-listed accounts and manual console/operator admissions are not purged or controlled by this bot. An accepted applicant's claimed username is not proof they own it; staff must review the name, and online-mode authenticates the account at join.
 7. Minecraft bridge proves the bot-side outbound link code; it does not read GambitSMP's internal Fortune mastery, abilities, or cooldowns. Existing source ZIP was identified but the download failed. A version-specific Fortune adapter needs the original plugin source or a documented public API. Do not parse or mutate live fortunes.yml.
 
 ## 6. Dashboard
@@ -87,7 +87,7 @@ Overview, application review, approved roster, Minecraft status/stats/whitelist 
 | /config channel, role, welcome, quota, cooldown, season, remove-on-leave | Configuration |
 | /application apply, status, review, invite | Recruitment |
 | /link | Generate one-time Minecraft verification code |
-| /whitelist add, remove, unlink | Verified player admission |
+| /whitelist setup, status, add, remove, unlink | Configured private channel and accepted applicant admission |
 | /server | Minecraft online/offline status |
 | /profile | Linked player stats |
 | /leaderboard | Kills / deaths / playtime |
@@ -118,7 +118,7 @@ Build the bridge source with Maven and JDK 21: cd bridge; mvn clean package. Run
 - Verify category/channel visibility with a member-only test account and an unapproved private-server test account; repair any existing channel permissions.
 - Run setup twice; verify mapped resources do not duplicate.
 - Submit each application type; claim, deny, reapply, send interview DM, enforce its one-hour resend cooldown, accept; test closed DMs and retry invite.
-- Test linking with approved user, wrong IGN, expired/reused token, wrong UUID, whitelist add/remove, bridge restart and leased-job retry. Use a separate test server.
+- Test /whitelist setup on an existing read-only private channel, valid/invalid username, unaccepted friend with member role, staff-only applicant, wrong IGN, duplicate requests, bridge restart and leased-job retry, staff removal/re-add, old bridge waiting, optional link codes, and a first-time player joining. Use a separate test server.
 - Test status and leaderboards after heartbeat interruption.
 - Test ticket creation/claim/close and logs, verify no private ticket content appears in a public channel.
 - Test moderator vs unauthorised users, role hierarchy, administrator-only staff evaluation, quotas and tasks.
@@ -129,7 +129,7 @@ Build the bridge source with Maven and JDK 21: cd bridge; mvn clean package. Run
 
 ## Test status
 
-Node syntax checks passed; 26 automated tests passed (including in-memory transactional behavior and direct HTTP handler request simulation). Actual loopback HTTP fetch was blocked by environment network restrictions. Discord.js/pg installation, Discord gateway login, PostgreSQL integration, OAuth2, Paper runtime and visual dashboard browser checks were not possible in this environment. Java bridge compiled against Paper 1.21.11; jar contents checked. Treat it as a staging candidate and complete the checklist before production.
+Node syntax checks passed; 36 automated tests passed (including in-memory transactional behavior and direct HTTP handler request simulation). Actual loopback HTTP fetch was blocked by environment network restrictions. Discord.js/pg installation, Discord gateway login, PostgreSQL integration, OAuth2, Paper runtime and visual dashboard browser checks were not possible in this environment. Java bridge compiled against Paper 1.21.11; jar contents checked. Treat it as a staging candidate and complete the checklist before production.
 
 
 

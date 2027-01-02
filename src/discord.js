@@ -1,5 +1,5 @@
 import { Client, GatewayIntentBits, PermissionFlagsBits as P, ChannelType, Events, AttachmentBuilder } from 'discord.js';
-import { id,now,clean,publicPlan,privatePlan,roles,configFor,audit,createApplication,reviewApplication,interviewMessage,interviewNextAt,issueLink,queueWhitelist,createTicket,completeTask,week } from './core.js';
+import { id,now,clean,publicPlan,privatePlan,roles,configFor,audit,createApplication,reviewApplication,interviewMessage,interviewNextAt,issueLink,queueWhitelist,approvedApplication,requestWhitelist,whitelistMessageRequest,createTicket,completeTask,week } from './core.js';
 import {theme,categoryName,legacyCategoryName,categoryMatches,channelName,channelMatches,getWelcome,welcomePayload,em,field,payload,row,btn,select,appEmbed,appButtons,pApp,pTicket,pLink,statusEmbed,leadEmbed,panelPayload} from './presentation.js';
 import {sneakpeakChannel,sneakpeakPayload} from './sneakpeak.js';
 const staffNames=['Co-Owner','Head Admin','Admin','Moderator','Helper'],seniorNames=staffNames.slice(0,3);
@@ -13,7 +13,7 @@ const cmds=[
  cmd('publish','Publish persistent panel',[choice('panel','Panel',['applications','support','whitelist','status','leaderboards'])]),
  cmd('config','Configure Gambit',[sub('channel','Map existing channel',[txt('key','Channel key'),opt('channel','Channel',7)]),sub('role','Map existing role',[choice('key','Role',roles),opt('role','Role',8)]),sub('welcome','Configure welcome message',[txt('message','Use {user}, {username}, {server}, or {memberCount}'),opt('channel','Optional welcome channel',7,false)]),sub('welcome-channel','Set welcome destination',[opt('channel','Welcome text channel',7)]),sub('welcome-enabled','Enable or disable welcome messages',[opt('enabled','Enabled',5)]),sub('welcome-ping','Enable or disable newcomer ping',[opt('enabled','Ping newcomer',5)]),sub('welcome-preview','Preview current welcome message'),sub('sneakpeak-channel','Configure the sneak peek posting channel',[opt('channel','Destination text channel',7)]),sub('quota','Weekly target',[int('target','Weekly quota')]),sub('cooldown','Reapplication cooldown',[int('hours','Hours')]),sub('season','Season label',[txt('name','Name')]),sub('remove-on-leave','Queue dewhitelist on departure',[opt('enabled','Enabled',5)])]),
  cmd('application','Applications',[sub('apply','Submit application'),sub('status','Your applications'),sub('review','Review by ID',[txt('id','Application ID')]),sub('invite','Retry accepted member invite',[user()])]),
- cmd('link','Generate Minecraft verification code'),cmd('whitelist','Verified Minecraft accounts',[sub('add','Add linked player',[user()]),sub('remove','Remove linked player',[user()]),sub('unlink','Unlink player',[user()])]),
+ cmd('link','Generate Minecraft verification code'),cmd('whitelist','Manage private SMP admission',[sub('setup','Configure the private whitelist input channel',[{...opt('channel','Private whitelist text channel',7),channel_types:[0]}]),sub('status','Show whitelist channel and bridge status'),sub('add','Whitelist an accepted applicant',[user()]),sub('remove','Remove and block automatic whitelisting',[user()]),sub('unlink','Unlink optional account verification',[user()])]),
  cmd('profile','Minecraft player profile',[opt('user','Discord member',6,false)]),cmd('leaderboard','Player statistics',[choice('sort','Sort',['kills','playtime','deaths'])]),cmd('server','Minecraft status'),
  cmd('ticket','Support tickets',[sub('open','Open ticket'),sub('close','Close current ticket',[txt('reason','Reason')])]),
  cmd('task','Staff tasks',[sub('assign','Assign a task',[user(),txt('description','Task'),txt('due','YYYY-MM-DD')]),sub('list','Your tasks'),sub('complete','Complete a task',[txt('id','Task ID')])]),
@@ -69,7 +69,7 @@ export function createDiscord(store,env){
      // Do not adopt private/staff candidates from name alone. Admin can map them explicitly.
      let ch=!protectedCat?g.channels.cache.find(c=>channelMatches(c.name,name)&&c.type===type&&!c.permissionOverwrites.cache.get(g.id)?.deny.has(P.ViewChannel)):null;
      if(!ch){
-      const readOnly=!voice&&['welcome','announcements','information','rules','sneak-peaks','requirements','applications','accepted-applicants','kit','recipes','whitelist','server-status','leaderboards','player-profiles'].includes(name);
+      const readOnly=!voice&&['welcome','announcements','information','rules','sneak-peaks','requirements','applications','accepted-applicants','kit','recipes','server-status','leaderboards','player-profiles'].includes(name);
       const perms=protectedCat?ow.map(x=>({...x,allow:[...(x.allow??[])],deny:[...(x.deny??[])]})):[];
       if(readOnly){const target=privateGuild?member:g.id;const existing=perms.find(x=>x.id===target);if(existing){existing.allow=existing.allow.filter(p=>p!==P.SendMessages);existing.deny.push(P.SendMessages)}else perms.push({id:target,deny:[P.SendMessages]});if(!privateGuild)perms.push(botAllowed,...staff.map(id=>({id,allow:[P.SendMessages]})))}
       ch=await g.channels.create({name:channelName(name),type,parent:cat.id,permissionOverwrites:perms.length?perms:undefined,reason:'Gambit setup'});n++;
@@ -101,6 +101,24 @@ export function createDiscord(store,env){
    return payload(em('🎨 | Theme Applied','**'+done+' renamed** · '+fail+' failed · '+skipped.length+' custom names preserved.\nNo channels were deleted, moved or recreated.',[],{color:fail?theme.gold:theme.green}),[row(btn('setup:check','Back to Setup'),btn('setup:refresh','Refresh Panels'))])
   }finally{setupLocks.delete(i.guildId)}
  }
+ async function configureWhitelist(i,ch){
+  admin(i);if(i.guildId!==env.PRIVATE_GUILD_ID)throw Error('Run /whitelist setup in the private Gambit Discord server.');
+  if(!ch||ch.guildId!==i.guildId||ch.type!==ChannelType.GuildText)throw Error('Select a regular text channel in the private server.');
+  const g=i.guild,s=await store.get(),roleId=s.guilds[g.id]?.roles['SMP Member'],role=roleId?await g.roles.fetch(roleId):null;
+  if(!role||role.id===g.id||role.managed||role.position>=g.members.me.roles.highest.position)throw Error('Run /setup or map the manageable SMP Member role first.');
+  if(ch.permissionsFor(g.roles.everyone)?.has(P.ViewChannel))throw Error('For safety, deny @everyone View Channel on this channel first.');
+  if(!ch.permissionsFor(g.members.me)?.has(P.ViewChannel|P.SendMessages|P.ReadMessageHistory|P.EmbedLinks|P.ManageRoles))throw Error('Bot needs View Channel, Send Messages, Read Message History, Embed Links and Manage Roles here.');
+  await ch.permissionOverwrites.edit(role,{ViewChannel:true,SendMessages:true,ReadMessageHistory:true},{reason:'Gambit whitelist input setup'});
+  await store.tx(st=>{configFor(st,g.id).channels.whitelist=ch.id;audit(st,i.user.id,'configuration.whitelist-channel',ch.id)});
+  const old=s.guilds[g.id]?.panels?.whitelist;try{
+   let msg;
+   if(old?.channel===ch.id){try{msg=await ch.messages.fetch(old.message);if(msg.author.id!==client.user.id)msg=null}catch(e){if(e.code!==10008)throw e}}
+   if(msg)await msg.edit(pLink());else msg=await ch.send(pLink());
+   await store.tx(st=>{configFor(st,g.id).panels.whitelist={channel:ch.id,message:msg.id}});
+  }catch(e){console.error('Whitelist panel:',e.message);return 'Channel configured: <#'+ch.id+'>. Input is active. Panel delivery failed; run /publish panel:whitelist in that channel.'}
+  return payload(em('Whitelist channel configured','Accepted applicants can type their approved Minecraft username in <#'+ch.id+'>. The instruction panel is ready.',[field('Access policy','An accepted SMP application from the same Discord account and the exact approved username are required.'),field('Member permissions','SMP Member can view, type, and read history. @everyone remains denied access.'),field('Bridge','Install GambitDiscordBridge 1.1.0, then check /whitelist status.')],{color:theme.green}));
+ }
+
  function assertSneakpeakChannel(g,ch){
   if(!ch||ch.guildId!==g.id||![ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(ch.type))throw Error('Choose a text or announcement channel in this server.');
   if(!ch.permissionsFor(g.members.me)?.has(P.ViewChannel|P.SendMessages|P.AttachFiles))throw Error('The bot needs View Channel, Send Messages and Attach Files in the destination.');
@@ -127,7 +145,7 @@ export function createDiscord(store,env){
   let edited=0,failed=[];for(const [key,p] of items){try{const body=panelPayload(key,s);if(!body)continue;const c=await getChannel(i.guildId,p.channel),m=await c.messages.fetch(p.message);if(m.author.id!==client.user.id)throw Error('Not a Gambit message');await m.edit(body);edited++}catch(e){failed.push(key);console.error('Panel refresh:',e.message)}}
   return payload(em('🃏 | Panel Refresh','**'+edited+' existing panels refreshed.**\n'+(failed.length?'Could not refresh: '+failed.join(', ')+'. Republish the missing panels.':'No duplicate messages were posted.'),[],{color:failed.length?theme.gold:theme.green}));
  }
- async function nav(i,section='home'){const s=await store.get();if(!await access(i))return payload(em('🃏 | Member Center','Welcome to Gambit SMP. Select a service below.',[field('Applications','Join the SMP or check your recruitment options.'),field('Minecraft','Verify your approved Minecraft account or view live server status.'),field('Support','Contact the staff team privately.')]),[row(btn('apply:menu','Applications',1,'🃏'),btn('link:code','Link Minecraft',2,'🔗'),btn('ticket:open','Support',2,'🎫'),btn('panel:server','Status',2,'🟢'))]);let d='',fields=[],components=[row(select('panel:select',[['Overview','home','🃏'],['Applications','applications','📋'],['Minecraft','minecraft','⛏️'],['Staff & tasks','staff','🛡️'],['Moderation','moderation','⚖️'],['Events','events','📅'],...(isAdmin(i)?[['Setup & configuration','settings']]:[])]))];
+ async function nav(i,section='home'){const s=await store.get();if(!await access(i))return payload(em('🃏 | Member Center','Welcome to Gambit SMP. Select a service below.',[field('Applications','Join the SMP or check your recruitment options.'),field('Minecraft','Type your approved username in the private whitelist channel, optionally link your Minecraft account, or view server status.'),field('Support','Contact the staff team privately.')]),[row(btn('apply:menu','Applications',1,'🃏'),btn('link:code','Link Minecraft',2,'🔗'),btn('ticket:open','Support',2,'🎫'),btn('panel:server','Status',2,'🟢'))]);let d='',fields=[],components=[row(select('panel:select',[['Overview','home','🃏'],['Applications','applications','📋'],['Minecraft','minecraft','⛏️'],['Staff & tasks','staff','🛡️'],['Moderation','moderation','⚖️'],['Events','events','📅'],...(isAdmin(i)?[['Setup & configuration','settings']]:[])]))];
  if(section==='home'){d='**Your SMP command center**\nSelect a system below to manage both connected servers.';fields=[field('Open applications',Object.values(s.applications).filter(a=>['pending','claimed','interview'].includes(a.status)).length,true),field('Open tickets',Object.values(s.tickets).filter(t=>t.status==='open').length,true),field('Approved members',Object.values(s.members).filter(m=>m.approved).length,true),field('Linked accounts',Object.keys(s.links).length,true)]}
  if(section==='applications'){await need(i,true);const pending=Object.values(s.applications).filter(a=>['pending','claimed','interview'].includes(a.status)).slice(-15);d=pending.map(a=>a.id+' · '+a.type+' · '+a.status).join('\n')||'No open applications.';if(pending.length)components.push(row(select('app:select',pending.map(a=>[a.type+' · '+a.id,a.id]))))}
  if(section==='minecraft'){d='Account linking, whitelist and live statistics.';components.push(row(btn('panel:server','Status'),btn('panel:leader','Leaderboard'),btn('link:code','Link account')))}
@@ -190,6 +208,7 @@ export function createDiscord(store,env){
  if(name==='setup'){admin(i);return respond(i,await scan(i))}if(name==='panel')return respond(i,await nav(i));
  if(name==='refresh-panels')return respond(i,await refreshPanels(i));
  if(name==='config'){admin(i);const g=i.guildId;
+ if(sub==='channel'&&str('key')==='whitelist')return respond(i,await configureWhitelist(i,i.options.getChannel('channel')));
  if(sub==='sneakpeak-channel'){const c=i.options.getChannel('channel');assertSneakpeakChannel(i.guild,c);await store.tx(s=>{configFor(s,i.guildId).sneakpeakChannel=c.id;audit(s,i.user.id,'configuration.sneakpeak-channel',c.id)});return respond(i,'Sneak peeks will be posted in <#'+c.id+'>. Use /sneakpeak message photo to post.')}
  if(sub==='welcome-preview')return respond(i,await welcomePreview(i));
  if(sub==='welcome'||sub==='welcome-channel'){const c=i.options.getChannel('channel');const patch={};if(c){assertWelcomeChannel(i.guild,c);patch.channel=c.id}if(sub==='welcome'){patch.message=clean(str('message'),1500);if(!patch.message)throw Error('Enter a welcome message.')}await setWelcome(i,patch);return respond(i,await welcomeSettings(i))}
@@ -200,10 +219,18 @@ export function createDiscord(store,env){
  if(sub==='cooldown'){const n=i.options.getInteger('hours');if(n<0||n>720)throw Error('Cooldown 0–720 hours.');s.config.reapplyHours=n}
  if(sub==='season')s.config.season=clean(str('name'),80);
  if(sub==='remove-on-leave')s.config.removeOnLeave=i.options.getBoolean('enabled');audit(s,i.user.id,'configuration.'+sub,g)});return respond(i,'Configuration saved.')}
- if(name==='publish'){admin(i);const key=str('panel'),s=await store.get(),p=panelPayload(key,s),old=s.guilds[i.guildId]?.panels?.[key];if(!p)throw Error('Invalid panel.');if(!i.channel?.isTextBased())throw Error('Choose a text channel.');if(old?.channel===i.channelId){try{const m=await i.channel.messages.fetch(old.message);if(m.author.id!==client.user.id)throw Error('Not a Gambit message.');await m.edit(p);return respond(i,'Existing panel refreshed in place.')}catch(e){if(e.code!==10008)throw e}}const m=await i.channel.send(p);await store.tx(st=>{configFor(st,i.guildId).panels[key]={channel:i.channelId,message:m.id}});return respond(i,'Panel published.')}
+ if(name==='publish'){admin(i);const key=str('panel'),s=await store.get(),p=panelPayload(key,s),old=s.guilds[i.guildId]?.panels?.[key];if(!p)throw Error('Invalid panel.');if(key==='whitelist'&&(i.guildId!==env.PRIVATE_GUILD_ID||i.channelId!==s.guilds[i.guildId]?.channels?.whitelist))throw Error('Use /whitelist setup in the private server, then publish in its configured channel.');if(!i.channel?.isTextBased())throw Error('Choose a text channel.');if(old?.channel===i.channelId){try{const m=await i.channel.messages.fetch(old.message);if(m.author.id!==client.user.id)throw Error('Not a Gambit message.');await m.edit(p);return respond(i,'Existing panel refreshed in place.')}catch(e){if(e.code!==10008)throw e}}const m=await i.channel.send(p);await store.tx(st=>{configFor(st,i.guildId).panels[key]={channel:i.channelId,message:m.id}});return respond(i,'Panel published.')}
  if(name==='application'){if(sub==='apply')return respond(i,pApp());if(sub==='status'){const mine=Object.values((await store.get()).applications).filter(a=>a.user===i.user.id).slice(-10);return respond(i,payload(em('Your applications',mine.map(a=>a.id+' · '+a.type+' · '+a.status).join('\n')||'No applications.')))}await need(i,true);if(sub==='invite')return respond(i,await invite(uid())?'Invite DM sent.':'Invite failed (not approved, missing setup, or DMs closed).');const a=(await store.get()).applications[str('id')];if(!a)throw Error('Application missing.');return respond(i,payload(appEmbed(a),appButtons(a)))}
  if(name==='link')return respond(i,'Private code: **'+await store.tx(s=>issueLink(s,i.user.id))+'**\nRun /gambitlink CODE in Minecraft within 15 minutes.');
- if(name==='whitelist'){await need(i,true);if(sub==='unlink'){await store.tx(s=>{if(!s.links[uid()])throw Error('No link.');delete s.links[uid()];delete s.tokens[uid()];audit(s,i.user.id,'minecraft.unlink',uid())});return respond(i,'Unlinked. Whitelist unchanged.')}const j=await store.tx(s=>queueWhitelist(s,uid(),sub==='add',i.user.id));return respond(i,'Queued whitelist job: '+j.id+'. Bridge will acknowledge processing.')}
+ if(name==='whitelist'){
+  if(i.guildId!==env.PRIVATE_GUILD_ID)throw Error('Manage whitelist access in the private Gambit Discord server.');
+  if(sub==='setup')return respond(i,await configureWhitelist(i,i.options.getChannel('channel')));
+  await need(i,true);
+  if(sub==='status'){const s=await store.get(),cid=s.guilds[i.guildId]?.channels?.whitelist,ready=s.status?.bridgeProtocol===2&&now()-s.status.at<90000;return respond(i,payload(em('Whitelist settings',cid?'Listening in <#'+cid+'>.':'No channel configured. Run /whitelist setup.',[field('Bridge',ready?'Ready for username requests':'Waiting for bridge 1.1.0 or later to send a heartbeat.'),field('Pending requests',Object.values(s.jobs).filter(j=>['queued','leased'].includes(j.status)).length),field('Policy','Accepted application + exact approved username. Discord roles alone do not grant access.')],{color:ready?theme.green:theme.gold})))}
+  if(sub==='unlink'){await store.tx(s=>{if(!s.links[uid()])throw Error('No link.');delete s.links[uid()];delete s.tokens[uid()];audit(s,i.user.id,'minecraft.unlink',uid())});return respond(i,'Optional account link removed. Whitelist unchanged.')}
+  if(sub==='add'){const result=await store.tx(s=>{const a=approvedApplication(s,uid());if(!a)throw Error('This member has no accepted SMP application.');return requestWhitelist(s,uid(),a.ign,i.user.id,null,true)});return respond(i,'Approved account '+result.ign+' queued or already processing. The bridge must confirm the whitelist update.') }
+  if(sub==='remove'){const j=await store.tx(s=>queueWhitelist(s,uid(),false,i.user.id));return respond(i,j.id?'Removal queued: '+j.id+'. Self-service access blocked until staff add this applicant again.':'Pending request cancelled. Self-service access blocked until staff add this applicant again.')}
+ }
  if(name==='profile'){const s=await store.get(),l=s.links[uid()??i.user.id];if(!l)throw Error('No linked account.');const x=s.stats[l.uuid];return respond(i,payload(em('Player · '+l.ign,x?'Minecraft stats':'No statistics yet.',x?[field('Kills',x.kills,true),field('Deaths',x.deaths,true),field('K/D',x.deaths?(x.kills/x.deaths).toFixed(2):x.kills,true),field('Playtime',Math.floor(x.playtime/1200)+' min',true)]:[])))}
  if(name==='leaderboard')return respond(i,payload(leadEmbed(await store.get(),str('sort'))));if(name==='server')return respond(i,payload(statusEmbed(await store.get())));
  if(name==='ticket'&&sub==='close'){const t=Object.values((await store.get()).tickets).find(t=>t.channel===i.channelId);return respond(i,await closeTicket(i,t,str('reason')))}
@@ -231,8 +258,37 @@ export function createDiscord(store,env){
  });
  client.once(Events.ClientReady,async()=>{console.log('Gambit ready as '+client.user.tag);for(const gid of gids){try{const g=await client.guilds.fetch(gid);await g.commands.set(cmds);console.log('Registered commands in '+g.name)}catch(e){console.error('Command registration',gid,e.message)}}});
  client.on(Events.GuildMemberAdd,async m=>{if(!configured(m.guild.id)||m.user.bot)return;try{const s=await store.get(),priv=m.guild.id===env.PRIVATE_GUILD_ID;if(priv&&!s.members[m.id]?.approved)return;await memberRole(m.id,m.guild.id);const w=getWelcome(s,m.guild.id,priv);if(!w.enabled||!w.channel)return;const ch=await getChannel(m.guild.id,w.channel);assertWelcomeChannel(m.guild,ch);await ch.send(welcomePayload(w,memberInfo(m,m.guild),s.guilds[m.guild.id]));}catch(e){console.error('Welcome:',e.message)}});
- client.on(Events.GuildMemberRemove,async m=>{if(m.guild.id!==env.PRIVATE_GUILD_ID)return;try{await store.tx(s=>{if(s.config.removeOnLeave&&s.links[m.id])queueWhitelist(s,m.id,false,'system')})}catch(e){console.error('Leave:',e.message)}});
- let running=false;async function tick(){if(running||!client.isReady())return;running=true;try{const s=await store.get();for(const gid of gids){for(const [key,p] of Object.entries(s.guilds[gid]?.panels??{})){if(!['status','leaderboards'].includes(key))continue;try{const c=await getChannel(gid,p.channel);await (await c.messages.fetch(p.message)).edit(panelPayload(key,s))}catch(e){console.error('Panel update:',e.message)}}}
+ client.on(Events.GuildMemberRemove,async m=>{if(m.guild.id!==env.PRIVATE_GUILD_ID)return;try{await store.tx(s=>{if(s.config.removeOnLeave&&(s.links[m.id]||s.admissions?.[m.id]||Object.values(s.jobs).some(j=>j.user===m.id&&['queued','leased'].includes(j.status))))queueWhitelist(s,m.id,false,'system')})}catch(e){console.error('Leave:',e.message)}});
+ const whitelistThrottle=new Map();
+ client.on(Events.MessageCreate,async m=>{
+  if(m.guildId!==env.PRIVATE_GUILD_ID||m.author.bot||m.webhookId||m.channel.type!==ChannelType.GuildText)return;
+  try{
+   const s=await store.get();if(s.guilds[m.guildId]?.channels?.whitelist!==m.channelId)return;
+   const prev=whitelistThrottle.get(m.author.id)??0;if(now()-prev<3000)return;
+   whitelistThrottle.set(m.author.id,now());if(whitelistThrottle.size>5000)for(const [u,t] of whitelistThrottle)if(now()-t>60000)whitelistThrottle.delete(u);
+   let content;
+   try{
+    const r=await store.tx(st=>whitelistMessageRequest(st,{guild:m.guildId,privateGuild:env.PRIVATE_GUILD_ID,channel:m.channelId,user:m.author.id,content:m.content,message:m.id}));
+    if(!r)return;
+    content=r.state==='active'?'**Already whitelisted:** '+r.ign+'.':r.state==='pending'?'**Already processing:** '+r.ign+'. Please wait for confirmation.':'**Request received:** '+r.ign+'. Your application was verified. Wait for the Minecraft server to confirm whitelisting.';
+   }catch(e){content='**Whitelist request denied:** '+clean(e.message,200)}
+   await m.reply({content,allowedMentions:{parse:[],repliedUser:false}});
+  }catch(e){console.error('Whitelist message:',e.message)}
+ });
+ async function deliverWhitelistResults(s){
+  for(const j of Object.values(s.jobs).filter(j=>j.notify&&!j.notifiedAt&&['done','failed','cancelled'].includes(j.status)).slice(0,30)){
+   if(j.notify.channel!==s.guilds[env.PRIVATE_GUILD_ID]?.channels?.whitelist){await store.tx(st=>{if(st.jobs[j.id])st.jobs[j.id].notifiedAt=now()});continue}
+   try{
+    const ch=await getChannel(env.PRIVATE_GUILD_ID,j.notify.channel);
+    if(ch.permissionsFor(ch.guild.roles.everyone)?.has(P.ViewChannel))continue;
+    const message=j.status==='done'&&j.kind==='whitelist'&&j.allow?'**Whitelisted successfully!** '+j.ign+' can now join Gambit SMP.':'**Whitelist request not completed.** '+clean(j.result,170)+' Try again or contact staff.';
+    await ch.send({content:'<@'+j.user+'> '+message,allowedMentions:{parse:[]}});
+    await store.tx(st=>{if(st.jobs[j.id])st.jobs[j.id].notifiedAt=now()});
+   }catch(e){console.error('Whitelist confirmation:',e.message)}
+  }
+ }
+
+ let running=false;async function tick(){if(running||!client.isReady())return;running=true;try{const s=await store.get();await deliverWhitelistResults(s);for(const gid of gids){for(const [key,p] of Object.entries(s.guilds[gid]?.panels??{})){if(!['status','leaderboards'].includes(key))continue;try{const c=await getChannel(gid,p.channel);await (await c.messages.fetch(p.message)).edit(panelPayload(key,s))}catch(e){console.error('Panel update:',e.message)}}}
  for(const e of Object.values(s.events)){if(e.cancelled||e.reminded||e.time<now()||e.time-now()>3600000)continue;await store.tx(st=>{st.events[e.id].reminded=true});await sendGuild(e.guild,'events',payload(em('Event reminder',e.title+' starts <t:'+Math.floor(e.time/1000)+':R>.'))).catch(()=>{});for(const u of e.rsvp??[])await dm(u,'Reminder: '+e.title+' starts <t:'+Math.floor(e.time/1000)+':R>.')}}
  catch(e){console.error('Background tick:',e.message)}finally{running=false}}
  const timer=setInterval(tick,60000);timer.unref();

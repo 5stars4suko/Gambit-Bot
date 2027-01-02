@@ -45,19 +45,57 @@ public final class GambitBridge extends JavaPlugin {
   try{
    List<Map<String,Object>> stats=new ArrayList<>();
    for(Player p:Bukkit.getOnlinePlayers())stats.add(Map.of("uuid",p.getUniqueId().toString(),"ign",p.getName(),"kills",p.getStatistic(Statistic.PLAYER_KILLS),"deaths",p.getStatistic(Statistic.DEATHS),"playtime",p.getStatistic(Statistic.PLAY_ONE_MINUTE)));
-   Map<String,Object> payload=Map.of("online",Bukkit.getOnlinePlayers().size(),"max",Bukkit.getMaxPlayers(),"tps",Math.max(0,Math.min(30,Bukkit.getTPS()[0])),"version",Bukkit.getMinecraftVersion(),"players",stats);
+   Map<String,Object> payload=Map.of("online",Bukkit.getOnlinePlayers().size(),"max",Bukkit.getMaxPlayers(),"tps",Math.max(0,Math.min(30,Bukkit.getTPS()[0])),"version",Bukkit.getMinecraftVersion(),"players",stats,"bridgeProtocol",2);
    executor.submit(()->{try{JsonArray jobs=post("/bridge/heartbeat",payload).getAsJsonArray("jobs");if(jobs!=null&&jobs.size()>0)Bukkit.getScheduler().runTask(this,()->{for(JsonElement e:jobs)processJob(e.getAsJsonObject());});}catch(Exception e){getLogger().warning("Bridge heartbeat failed: "+e.getMessage());}finally{polling.set(false);}});
   }catch(Exception e){polling.set(false);getLogger().warning("Heartbeat collection failed: "+e.getMessage());}
  }
  private void processJob(JsonObject j){
   String id=j.get("id").getAsString();boolean ok=false;String message;
+  if("resolve-whitelist".equals(j.get("kind").getAsString())){
+   resolveProfile(id,j.get("ign").getAsString());
+   return;
+  }
   try{
    if(!"whitelist".equals(j.get("kind").getAsString()))throw new IllegalArgumentException("Unsupported action");
    UUID uuid=UUID.fromString(j.get("uuid").getAsString());boolean allow=j.get("allow").getAsBoolean();
-   OfflinePlayer p=Bukkit.getOfflinePlayer(uuid);p.setWhitelisted(allow);ok=true;message=allow?"Whitelisted":"Removed from whitelist";
+   if(allow&&!Bukkit.hasWhitelist()){
+    acknowledge(Map.of("id",id,"ok",false,"message","Minecraft whitelist is disabled. Ask staff to enable it."));
+    return;
+   }
+   OfflinePlayer p=j.has("ign")?Bukkit.getOfflinePlayerIfCached(j.get("ign").getAsString()):null;
+   if(p==null||!uuid.equals(p.getUniqueId()))p=Bukkit.getOfflinePlayer(uuid);
+   p.setWhitelisted(allow);ok=p.isWhitelisted()==allow;message=ok?(allow?"Whitelisted":"Removed from whitelist"):"Whitelist state was not updated";
   }catch(Exception e){message="Whitelist change failed: "+e.getClass().getSimpleName();}
   final boolean success=ok;final String result=message;
   executor.submit(()->{try{post("/bridge/ack",Map.of("id",id,"ok",success,"message",result));}catch(Exception e){getLogger().warning("Job acknowledgement failed; it may be retried.");}});
+ }
+
+ // Resolve only. The bot checks the UUID against the accepted application and
+ // all stored bindings before issuing a separate whitelist mutation job.
+ private void resolveProfile(String id,String ign){
+  if(!ign.matches("[A-Za-z0-9_]{3,16}")||!Bukkit.getOnlineMode()){
+   acknowledge(Map.of("id",id,"ok",false,"message","Invalid username or server authentication disabled."));
+   return;
+  }
+  try{
+   Bukkit.createPlayerProfile(ign).update().orTimeout(20,TimeUnit.SECONDS).whenComplete((profile,error)->{
+    if(error!=null||profile==null||profile.getUniqueId()==null||profile.getName()==null||!ign.equalsIgnoreCase(profile.getName())){
+     acknowledge(Map.of("id",id,"ok",false,"message","Java account could not be resolved. Check the name or try again."));
+     return;
+    }
+    UUID resolved=profile.getUniqueId();
+    // Never accept an offline-mode name-derived UUID.
+    if(resolved.version()==3||resolved.equals(UUID.nameUUIDFromBytes(("OfflinePlayer:"+profile.getName()).getBytes(java.nio.charset.StandardCharsets.UTF_8)))){
+     acknowledge(Map.of("id",id,"ok",false,"message","Authenticated Java profile required."));
+     return;
+    }
+    acknowledge(Map.of("id",id,"ok",true,"message","Authenticated profile resolved","ign",profile.getName(),"uuid",resolved.toString()));
+   });
+  }catch(Exception e){acknowledge(Map.of("id",id,"ok",false,"message","Java profile lookup failed. Try again later."));}
+ }
+ private void acknowledge(Map<String,Object> data){
+  if(executor==null||executor.isShutdown())return;
+  try{executor.submit(()->{try{post("/bridge/ack",data);}catch(Exception e){getLogger().warning("Job acknowledgement failed; it may be retried.");}});}catch(RejectedExecutionException ignored){}
  }
  @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
   if(!(sender instanceof Player p)){sender.sendMessage("Only an authenticated Minecraft player may verify.");return true;}

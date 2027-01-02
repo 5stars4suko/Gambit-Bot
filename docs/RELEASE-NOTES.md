@@ -38,3 +38,11 @@
 - The message includes a direct Public VC link when the channel is mapped. Use /config channel key:public-vc in the public server if required.
 - Existing application records and panel button IDs remain compatible; no migration or environment changes.
 - 26 local tests passed, including simultaneous reviewer requests and resend eligibility. Actual bot-to-applicant DM delivery must be verified in Discord.
+
+## 1.2.0 - Application-gated Whitelisting
+- /whitelist setup channel configures the private server input, enables the SMP Member role to type, and posts or refreshes an instruction panel. Private text channel must already deny @everyone view. /whitelist status shows channel and bridge protocol.
+- Each username message is matched against an accepted membership application owned by the sending Discord ID. Roles, staff-only apps, forwarded invites, pending/denied apps and names approved for other accounts are not enough.
+- New bridge 1.1.0 resolves the Minecraft profile without changing the whitelist; the backend checks the resulting UUID and issues a separate UUID whitelist action. Acknowledgement is required for success. Existing verified links remain supported; optional linking is not necessary for admission.
+- Senior staff add only accepted applicants; removal blocks automatic re-entry until staff restore access. Optional remove-on-leave covers both recorded admissions and links.
+- New state is added lazily to the current database; reuse the same DATABASE_URL and secrets. Old bridge can still process legacy UUID jobs but cannot process new username-resolution jobs.
+- 36 passing local tests; Java 21 bridge compiled against Paper 1.21.11. Live Discord/Paper/remote database tests remain required.
