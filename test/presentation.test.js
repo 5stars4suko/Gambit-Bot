@@ -33,7 +33,7 @@ test('welcome placeholders render and mention permissions do not allow mass ping
 });
 test('all redesigned panels retain expected button IDs and safe payloads',()=>{
  const s=defaults();
- const expected={applications:['apply:video','apply:streamer','apply:written','apply:staff'],support:['ticket:open'],whitelist:[],status:[],leaderboards:[]};
+ const expected={applications:['apply:video','apply:streamer','apply:written','apply:staff'],support:['ticket:open'],whitelist:[],status:[],leaderboards:[],'player-profiles':['profiles:entry']};
  for(const [key,ids] of Object.entries(expected)){const p=panelPayload(key,s);assert.equal(p.embeds.length,1);assert.ok(p.embeds[0].title);assert.deepEqual(p.components.flatMap(r=>r.components.map(c=>c.custom_id)),ids);assert.deepEqual(p.allowedMentions,{parse:[]});assert.ok(p.components.every(r=>r.components.length<=5))}
  assert.match(panelPayload('status',s).embeds[0].description,/OFFLINE/);
  const a={id:'xyz',status:'pending',user,type:'video',ign:'GambitPlayer',link:'https://example.com/v',details:'Example'};

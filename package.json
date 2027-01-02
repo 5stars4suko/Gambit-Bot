@@ -1,6 +1,6 @@
 {
   "name": "gambit-bot",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Two-server Gambit SMP operations suite",
   "author": "5stars4suko",
   "private": true,

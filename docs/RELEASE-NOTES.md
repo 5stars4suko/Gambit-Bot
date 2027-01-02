@@ -46,3 +46,11 @@
 - Senior staff add only accepted applicants; removal blocks automatic re-entry until staff restore access. Optional remove-on-leave covers both recorded admissions and links.
 - New state is added lazily to the current database; reuse the same DATABASE_URL and secrets. Old bridge can still process legacy UUID jobs but cannot process new username-resolution jobs.
 - 36 passing local tests; Java 21 bridge compiled against Paper 1.21.11. Live Discord/Paper/remote database tests remain required.
+
+## 1.2.1 - Interactive Player Profiles
+- New private player-profiles panel: /publish panel:player-profiles. Two dropdown options (Account Linking Guide and View My Account); private replies and a private 15-minute link code.
+- View My Account opens a nested profile dashboard with Overview, Assigned Fortune, Fortune Mastery, Combat Statistics, Achievements, SMP Join Date, Leaderboard Position, Online Status and Total Playtime. Sections update the user's ephemeral dashboard. Refresh displays the latest synced data.
+- Bridge 1.2.0 reads the verified GambitSMP 1.2.1 Fortune registry in read-only mode, exporting currently equipped title/form, stage and challenge progress. It collects real first join dates, completed visible Minecraft advancements, and online-player stats. No gameplay plugin replacement required.
+- Online status uses a complete fresh presence snapshot, rankings include only linked accounts with synced statistics; ties share rank. Missing or stale data is explicitly labeled.
+- Existing Bridge 1.1.0 still handles application-gated whitelisting but install Bridge 1.2.0 for Fortune, advancement, and first-join data. No new environment variables or database migration.
+- 46 local automated tests pass, Java bridge compiled for Java 21 / Paper 1.21.11; live Discord and Paper verification pending.

@@ -1,3 +1,4 @@
+import {storeProfileTelemetry} from './profiles.js';
 import http from 'node:http';
 import { createHmac,randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -23,7 +24,7 @@ export function createHttp(store,bot,env){
   const b=await body(req);
   if(path==='/bridge/heartbeat'){
    if(!number(b.online,0,100000)||!number(b.max,1,100000)||!number(b.tps,0,30)||!Array.isArray(b.players)||b.players.length>500)return json(res,400,{error:'Invalid heartbeat'});
-   const jobs=await store.tx(s=>{s.status={online:b.online,max:b.max,tps:b.tps,version:clean(b.version,100),bridgeProtocol:b.bridgeProtocol===2?2:1,at:now()};const linked=new Set(Object.values(s.links).map(x=>x.uuid));for(const p of b.players){if(validUUID(p.uuid)&&linked.has(p.uuid.toLowerCase())&&validIGN(p.ign)&&['kills','deaths','playtime'].every(k=>number(p[k],0,2147483647)))s.stats[p.uuid.toLowerCase()]={uuid:p.uuid.toLowerCase(),ign:p.ign,kills:Math.floor(p.kills),deaths:Math.floor(p.deaths),playtime:Math.floor(p.playtime),at:now()}}return leaseWhitelistJobs(s,b.bridgeProtocol===2?2:1)});return json(res,200,{jobs})
+   const jobs=await store.tx(s=>{s.status={online:b.online,max:b.max,tps:b.tps,version:clean(b.version,100),bridgeProtocol:b.bridgeProtocol===2?2:1,at:now()};storeProfileTelemetry(s,b,s.status.at);return leaseWhitelistJobs(s,b.bridgeProtocol===2?2:1)});return json(res,200,{jobs})
   }
   if(path==='/bridge/verify'){try{const l=await store.tx(s=>{const link=verifyLink(s,b);queueWhitelist(s,link.user,true,'bridge');return link});return json(res,200,{ok:true,ign:l.ign})}catch(e){return json(res,400,{error:'Code invalid, expired, wrong account, or account already linked.'})}}
   if(path==='/bridge/ack'){const ok=await store.tx(s=>acknowledgeWhitelistJob(s,b));return json(res,ok?200:404,{ok})}

@@ -1,4 +1,4 @@
-# Gambit Bot 1.2.0 — setup and deployment
+# Gambit Bot 1.2.1 — setup and deployment
 
 Author: 5stars4suko
 
@@ -55,13 +55,13 @@ Run /setup separately on each server as an Administrator. It reports mapped chan
 
 ## 4. Publish the control panels
 
-Run /publish panel:applications in public #applications, panel:support in public #support, panel:status in private #server-status and panel:leaderboards in private #leaderboards. The status and leaderboard messages update approximately once per minute. Other users can run /panel for a personal menu. Run /whitelist setup channel:#whitelist in private to configure the username channel and publish its instruction panel. It refreshes an existing tracked panel in the same channel rather than duplicating it. Existing recorded panels can be updated in place with /refresh-panels, or /setup → Refresh Panels. Publishing to the same channel edits an existing tracked bot message; if it was deleted, a new one is posted.
+Run /publish panel:applications in public #applications, panel:support in public #support, panel:status in private #server-status and panel:leaderboards in private #leaderboards, and panel:player-profiles in private #player-profiles. The status and leaderboard messages update approximately once per minute. Other users can run /panel for a personal menu. Run /whitelist setup channel:#whitelist in private to configure the username channel and publish its instruction panel. It refreshes an existing tracked panel in the same channel rather than duplicating it. Existing recorded panels can be updated in place with /refresh-panels, or /setup → Refresh Panels. Publishing to the same channel edits an existing tracked bot message; if it was deleted, a new one is posted.
 
 Applications: video creator (IGN, HTTPS video URL, optional notes), streamer (IGN, HTTPS channel URL, analytics/introduction), written (IGN and required written answers about motivation, contribution and availability; no external link), staff (experience). The review panel is sent to the configured public application-review channel. Senior staff can claim, request an interview by DM, resend the DM after one hour, accept, or deny with reason. Staff applications do not grant Minecraft access or staff roles automatically. Accepted SMP applicants receive a single-use 24-hour private invite by DM, and SMP Member role is assigned on private join; /application invite retries if needed. The interview DM directs the applicant to Public VC in the public server, where staff manually move them into the interview room. Use /config channel key:public-vc to map the voice channel if necessary. New interview requests do not create voice rooms or schedule reminders. Staff can use /application review ID even if panel delivery failed. Review decisions are logged in the database.
 
 ## 5. Minecraft bridge
 
-The included precompiled GambitDiscordBridge-1.1.0.jar is a separate plugin. It has been compiled with Java 21 and the locally cached Paper 1.21.11 API. Keep your existing GambitSMP plugin; no changes to its Fortune files are made.
+The included precompiled GambitDiscordBridge-1.2.0.jar is a separate plugin. It has been compiled with Java 21 and the locally cached Paper 1.21.11 API. Keep your existing GambitSMP plugin; no changes to its Fortune files are made.
 
 1. Back up the server and test with Paper 1.21.11 / Java 21. Use a server with online-mode=true (proxy/offline-mode setups are deliberately unsupported for verified linking).
 2. Stop Minecraft; place the bridge JAR in plugins alongside GambitSMP.jar. Start once to generate plugins/GambitDiscordBridge/config.yml, then stop.
@@ -69,7 +69,13 @@ The included precompiled GambitDiscordBridge-1.1.0.jar is a separate plugin. It 
 4. Restart. The bridge polls the backend via outbound HTTPS; no public inbound port or RCON is necessary. It sends player counts, TPS and vanilla kills/deaths/playtime for online players (only linked statistics are retained by backend). Check /server in Discord and the dashboard.
 5. Set online-mode=true and white-list=true in server.properties, restart Minecraft and verify that unlisted accounts cannot join. Never disable whitelist to admit a player. In Discord Private run /whitelist setup channel:#whitelist as Administrator. Select an existing regular text channel that denies @everyone View Channel; the command enables View Channel, Send Messages and Read Message History for the configured manageable SMP Member role, saves the mapping and posts or refreshes the instruction panel. Use /whitelist status to check bridge protocol readiness.
 6. The accepted applicant types ONLY their Minecraft username in that configured private channel. The bot requires an accepted video, streamer or written application belonging to the sending Discord ID and matches its exact approved IGN (case-insensitive). Discord roles and private invites alone do not authorize a request. The new bridge resolves the named Java profile, the bot checks UUID uniqueness, then a distinct UUID job sets the whitelist. Success is announced only after Minecraft acknowledges it. Duplicate requests are deduplicated; failures can be retried. /whitelist add user selects only that user's approved IGN. /whitelist remove user cancels pending additions and blocks self-service until staff use add again; it queues UUID removal when UUID is known. /link and /gambitlink remain optional to prove account ownership and enable profile statistics; no verification code is needed to enter. /whitelist unlink only removes that optional binding. Optional remove-on-leave works with both admission and verified link records and is off by default. Already-listed accounts and manual console/operator admissions are not purged or controlled by this bot. An accepted applicant's claimed username is not proof they own it; staff must review the name, and online-mode authenticates the account at join.
-7. Minecraft bridge proves the bot-side outbound link code; it does not read GambitSMP's internal Fortune mastery, abilities, or cooldowns. Existing source ZIP was identified but the download failed. A version-specific Fortune adapter needs the original plugin source or a documented public API. Do not parse or mutate live fortunes.yml.
+7. Bridge 1.2.0 includes a version-specific, read-only adapter for the verified GambitSMP 1.2.1 Fortune registry. It reads the plugin's atomically saved snapshot on the server thread, exports only equipped Fortune name/form, stage and challenge progress, and never mutates fortunes.yml or exports its secret tokens, controls, locations or cooldowns. Unknown plugin versions or malformed data are reported as unavailable. It also collects vanilla advancement completion count and the twelve most recent completed advancement key labels, first Minecraft join date, vanilla combat and playtime stats. The backend retains profile data only for verified linked UUIDs.
+
+## 5a. Player Profiles
+
+- In the private Discord server, run /publish panel:player-profiles inside the mapped, protected text channel. If not mapped, run /config channel key:player-profiles channel:#player-profiles first. The public panel has two dropdown choices: Account Linking Guide and View My Account. Both respond privately. The guide offers a private one-time code (15 minutes) once approved and unlinked. Username whitelisting remains independent.
+- View My Account opens an ephemeral dashboard with a second dropdown: Overview (Minecraft username and account status), Assigned Fortune, Fortune Mastery, Combat Statistics, Achievements, SMP Join Date, Leaderboard Position, Online Status, and Total Playtime. Refresh retrieves current stored data; it does not force a live game-server query. The dropdown edits the private dashboard in place.
+- Stats belong only to the invoking Discord account; link your approved account in Minecraft to view stats. The game bridge syncs online-player data at its heartbeat interval. Join once after linking. Offline stats are last recorded data. Online status becomes unavailable if the heartbeat or complete presence snapshot is stale. The first-join date is the actual Minecraft server player data, not the application acceptance date. Rankings are among linked players with synced scores; ties share a position. Achievement count refers to completed visible vanilla advancements, not a custom achievement system. Fortune data reflects the currently equipped artifact, not unequipped items.
 
 ## 6. Dashboard
 
@@ -89,7 +95,7 @@ Overview, application review, approved roster, Minecraft status/stats/whitelist 
 | /link | Generate one-time Minecraft verification code |
 | /whitelist setup, status, add, remove, unlink | Configured private channel and accepted applicant admission |
 | /server | Minecraft online/offline status |
-| /profile | Linked player stats |
+| /profile | Linked player stats; own profile dashboard inside mapped private player-profiles channel |
 | /leaderboard | Kills / deaths / playtime |
 | /ticket open, close | Private support channels, claim, close |
 | /task assign, list, complete | Staff task tracking |
@@ -129,7 +135,7 @@ Build the bridge source with Maven and JDK 21: cd bridge; mvn clean package. Run
 
 ## Test status
 
-Node syntax checks passed; 36 automated tests passed (including in-memory transactional behavior and direct HTTP handler request simulation). Actual loopback HTTP fetch was blocked by environment network restrictions. Discord.js/pg installation, Discord gateway login, PostgreSQL integration, OAuth2, Paper runtime and visual dashboard browser checks were not possible in this environment. Java bridge compiled against Paper 1.21.11; jar contents checked. Treat it as a staging candidate and complete the checklist before production.
+Node syntax checks passed; 46 automated tests passed (including in-memory transactional behavior and direct HTTP handler request simulation). Actual loopback HTTP fetch was blocked by environment network restrictions. Discord.js/pg installation, Discord gateway login, PostgreSQL integration, OAuth2, Paper runtime and visual dashboard browser checks were not possible in this environment. Java bridge compiled against Paper 1.21.11; jar contents checked. Treat it as a staging candidate and complete the checklist before production.
 
 
 

@@ -1,5 +1,5 @@
 name: GambitDiscordBridge
-version: 1.1.0
+version: 1.2.0
 main: dev.gambit.bridge.GambitBridge
 api-version: '1.21'
 author: 5stars4suko

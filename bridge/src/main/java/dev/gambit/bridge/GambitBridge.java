@@ -43,9 +43,11 @@ public final class GambitBridge extends JavaPlugin {
  private void heartbeat(){
   if(executor==null||executor.isShutdown()||!polling.compareAndSet(false,true))return;
   try{
-   List<Map<String,Object>> stats=new ArrayList<>();
-   for(Player p:Bukkit.getOnlinePlayers())stats.add(Map.of("uuid",p.getUniqueId().toString(),"ign",p.getName(),"kills",p.getStatistic(Statistic.PLAYER_KILLS),"deaths",p.getStatistic(Statistic.DEATHS),"playtime",p.getStatistic(Statistic.PLAY_ONE_MINUTE)));
-   Map<String,Object> payload=Map.of("online",Bukkit.getOnlinePlayers().size(),"max",Bukkit.getMaxPlayers(),"tps",Math.max(0,Math.min(30,Bukkit.getTPS()[0])),"version",Bukkit.getMinecraftVersion(),"players",stats,"bridgeProtocol",2);
+   List<Map<String,Object>> stats=PlayerTelemetry.collect();
+   GambitFortuneSnapshot.Result fortunes=GambitFortuneSnapshot.read();
+   Map<String,Object> payload=new HashMap<>();
+   payload.put("online",Bukkit.getOnlinePlayers().size());payload.put("max",Bukkit.getMaxPlayers());payload.put("tps",Math.max(0,Math.min(30,Bukkit.getTPS()[0])));payload.put("version",Bukkit.getMinecraftVersion());payload.put("players",stats);payload.put("bridgeProtocol",2);
+   payload.put("profileProtocol",1);payload.put("fortunesAvailable",fortunes.available());payload.put("fortunes",fortunes.players());
    executor.submit(()->{try{JsonArray jobs=post("/bridge/heartbeat",payload).getAsJsonArray("jobs");if(jobs!=null&&jobs.size()>0)Bukkit.getScheduler().runTask(this,()->{for(JsonElement e:jobs)processJob(e.getAsJsonObject());});}catch(Exception e){getLogger().warning("Bridge heartbeat failed: "+e.getMessage());}finally{polling.set(false);}});
   }catch(Exception e){polling.set(false);getLogger().warning("Heartbeat collection failed: "+e.getMessage());}
  }
